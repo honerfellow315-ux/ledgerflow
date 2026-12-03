@@ -55,6 +55,8 @@ const HEAD = [
   "Role",
   "Services Type",
   "Notes",
+  "DWP Hours",
+  "DWP Rate",
 ] as const;
 
 const GROUPS: { label: string; from: number; to: number }[] = [
@@ -63,6 +65,7 @@ const GROUPS: { label: string; from: number; to: number }[] = [
   { label: "BANKING", from: 19, to: 21 },
   { label: "CONTRACT STATUS", from: 22, to: 27 },
   { label: "SIA", from: 28, to: 30 },
+  { label: "DWP SITE", from: 32, to: 33 },
 ];
 
 const FIRST = 9;
@@ -155,16 +158,19 @@ export async function buildPayrollWorkbook(
       row.getCell(2).value = line.unitsHours;
       row.getCell(3).value = line.bankHolidayHours;
       row.getCell(4).value = line.holidayEntitlement || null;
-      // DWP hours are not a column in this Excel layout, so with DWP hours write the real total
-      row.getCell(5).value =
-        (line.dwpHours ?? 0) > 0 ? t.totalHours : { formula: `C${r}+B${r}`, result: t.totalHours };
+      // DWP hours / DWP rate sit at the far right (AF / AG) so the original layout does not move
+      row.getCell(5).value = { formula: `C${r}+B${r}+AF${r}`, result: t.totalHours };
       row.getCell(6).value = line.comment || null;
       row.getCell(7).value = line.rate;
       // normal line: live formula. Fixed pay / paid holiday: the real figure (the formula would not match)
       row.getCell(8).value =
-        line.fixedAmount != null || line.holidayRate != null || (line.dwpHours ?? 0) > 0
+        line.fixedAmount != null || line.holidayRate != null
           ? t.amount
-          : { formula: `G${r}*E${r}+R${r}`, result: t.amount };
+          : { formula: `G${r}*(B${r}+C${r})+AG${r}*AF${r}+R${r}`, result: t.amount };
+      row.getCell(32).value = line.dwpHours ?? 0;
+      row.getCell(33).value = line.dwpRate ?? 0;
+      row.getCell(32).numFmt = "0.00";
+      row.getCell(33).numFmt = "£#,##0.00";
       row.getCell(18).value = line.uniformCost ?? 0;
       row.getCell(18).numFmt = "0.00";
       row.getCell(9).value = dob;
@@ -254,6 +260,8 @@ export async function buildPayrollWorkbook(
       29: 15,
       30: 18,
       31: 32,
+      32: 11,
+      33: 11,
     };
     for (const [c, w] of Object.entries(widths)) ws.getColumn(Number(c)).width = w;
     ws.autoFilter = { from: { row: 8, column: 1 }, to: { row: 8, column: HEAD.length } };

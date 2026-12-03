@@ -47,10 +47,14 @@ export interface PayrollImportRow extends StaffDetails {
   name: string;
   ni: string;
   unitsHours: number | null;
+  /** DWP site hours (optional "DWP Hours" column). null = column or cell absent. */
+  dwpHours: number | null;
   bankHolidayHours: number | null;
   holidayEntitlement: number | null;
   comment: string;
   rate: number | null;
+  /** DWP site rate (optional "DWP Rate" column). null = column or cell absent. */
+  dwpRate: number | null;
   /** The file's own Amount cell (only used for the fixed-pay rule and the cross-check). */
   amount: number | null;
   /** Fixed monthly pay (Rate 0 + typed Amount, or several rows at different rates). null = hourly. */
@@ -76,12 +80,7 @@ export interface PayrollImportParse {
 }
 
 export type PayrollImportMatch =
-  | "matched"
-  | "new"
-  | "notFound"
-  | "ambiguous"
-  | "niConflict"
-  | "notOnSheet";
+  "matched" | "new" | "notFound" | "ambiguous" | "niConflict" | "notOnSheet";
 export type PayrollImportLineAction = "add" | "update" | "unchanged" | "skip" | "none";
 
 export interface PayrollImportRowResult {
@@ -130,7 +129,8 @@ export function cleanDetail(field: StaffDetailField, raw: string | undefined): s
 
 /* ------------------------------ parser ------------------------------ */
 
-type LineCol = "units" | "bankHoliday" | "entitlement" | "comment" | "rate" | "amount";
+type LineCol =
+  "units" | "bankHoliday" | "entitlement" | "comment" | "rate" | "amount" | "dwpHours" | "dwpRate";
 
 const LINE_HEADERS: Record<string, LineCol> = {
   unitshours: "units",
@@ -147,9 +147,20 @@ const LINE_HEADERS: Record<string, LineCol> = {
   hourlyrate: "rate",
   payrate: "rate",
   amount: "amount",
+  othersitehours: "units",
+  othersiterate: "rate",
+  dwphours: "dwpHours",
+  dwpsitehours: "dwpHours",
+  dwprate: "dwpRate",
+  dwpsiterate: "dwpRate",
 };
 
-const NUMBER_LABEL: Record<"units" | "bankHoliday" | "entitlement" | "rate" | "amount", string> = {
+const NUMBER_LABEL: Record<
+  "units" | "bankHoliday" | "entitlement" | "rate" | "amount" | "dwpHours" | "dwpRate",
+  string
+> = {
+  dwpHours: "DWP Hours",
+  dwpRate: "DWP Rate",
   units: "Units (Hours)",
   bankHoliday: "Bank Holiday Hours",
   entitlement: "Holiday Entitlement",
@@ -180,10 +191,12 @@ function headerMap(row: readonly Cell[] | undefined): Map<number, Target> {
 type LineValues = Pick<
   PayrollImportRow,
   | "unitsHours"
+  | "dwpHours"
   | "bankHolidayHours"
   | "holidayEntitlement"
   | "comment"
   | "rate"
+  | "dwpRate"
   | "amount"
   | "fixedAmount"
   | "holidayRate"
@@ -196,6 +209,7 @@ const sumOrNull = (vals: (number | null)[]): number | null =>
 /** Hours + holiday + fixed pay: does this line pay anything? */
 const hasPay = (l: LineValues) =>
   num(l.unitsHours) > 0 ||
+  num(l.dwpHours) > 0 ||
   num(l.bankHolidayHours) > 0 ||
   num(l.holidayEntitlement) > 0 ||
   num(l.fixedAmount) > 0;
@@ -210,6 +224,12 @@ const hasPay = (l: LineValues) =>
  */
 function combineParts(parts: readonly LineValues[]): LineValues {
   const units = sumOrNull(parts.map((p) => p.unitsHours));
+  const dwpHours = sumOrNull(parts.map((p) => p.dwpHours));
+  // DWP rate: the rate of the row that carries DWP hours, else the first DWP rate in the file
+  const dwpRate =
+    parts.find((p) => num(p.dwpHours) > 0 && p.dwpRate !== null)?.dwpRate ??
+    parts.find((p) => p.dwpRate !== null)?.dwpRate ??
+    null;
   const bh = sumOrNull(parts.map((p) => p.bankHolidayHours));
   const entitlement = sumOrNull(parts.map((p) => p.holidayEntitlement));
   const comment = parts.map((p) => p.comment).find((c) => c) ?? "";
@@ -218,7 +238,7 @@ function combineParts(parts: readonly LineValues[]): LineValues {
   const workParts = parts.filter((p) => num(p.unitsHours) + num(p.bankHolidayHours) > 0);
   const workRates = [...new Set(workParts.map((p) => p.rate ?? 0))];
   const firstRate = parts.find((p) => p.rate !== null)?.rate ?? null;
-  const totalHours = round2(num(units) + num(bh));
+  const totalHours = round2(num(units) + num(dwpHours) + num(bh));
   const holidayRate = num(entitlement) > 0 ? HOLIDAY_PAY_RATE : null;
 
   let rate: number | null = workParts.length > 0 ? (workParts[0]!.rate ?? firstRate) : firstRate;
@@ -246,10 +266,12 @@ function combineParts(parts: readonly LineValues[]): LineValues {
   }
   return {
     unitsHours: units,
+    dwpHours,
     bankHolidayHours: bh,
     holidayEntitlement: entitlement,
     comment,
     rate,
+    dwpRate,
     amount: fileAmount,
     fixedAmount,
     holidayRate: fixedAmount !== null ? null : holidayRate,
@@ -259,9 +281,11 @@ function combineParts(parts: readonly LineValues[]): LineValues {
 const appAmount = (l: LineValues): number =>
   lineTotals({
     unitsHours: num(l.unitsHours),
+    dwpHours: num(l.dwpHours),
     bankHolidayHours: num(l.bankHolidayHours),
     holidayEntitlement: num(l.holidayEntitlement),
     rate: num(l.rate),
+    dwpRate: num(l.dwpRate),
     fixedAmount: l.fixedAmount,
     holidayRate: l.holidayRate,
   }).amount;
@@ -273,10 +297,12 @@ interface Candidate {
 
 const lineOf = (r: PayrollImportRow): LineValues => ({
   unitsHours: r.unitsHours,
+  dwpHours: r.dwpHours,
   bankHolidayHours: r.bankHolidayHours,
   holidayEntitlement: r.holidayEntitlement,
   comment: r.comment,
   rate: r.rate,
+  dwpRate: r.dwpRate,
   amount: r.amount,
   fixedAmount: null,
   holidayRate: null,
@@ -284,6 +310,7 @@ const lineOf = (r: PayrollImportRow): LineValues => ({
 
 const hasAnyLineCell = (r: PayrollImportRow) =>
   r.unitsHours !== null ||
+  r.dwpHours !== null ||
   r.bankHolidayHours !== null ||
   r.holidayEntitlement !== null ||
   r.rate !== null ||
@@ -330,10 +357,12 @@ export function parsePayrollSheet(matrix: Matrix): PayrollImportParse {
       name: "",
       ni: "",
       unitsHours: null,
+      dwpHours: null,
       bankHolidayHours: null,
       holidayEntitlement: null,
       comment: "",
       rate: null,
+      dwpRate: null,
       amount: null,
       fixedAmount: null,
       holidayRate: null,
@@ -359,6 +388,8 @@ export function parsePayrollSheet(matrix: Matrix): PayrollImportParse {
         case "bankHoliday":
         case "entitlement":
         case "rate":
+        case "dwpHours":
+        case "dwpRate":
         case "amount": {
           const n = typeof cell === "number" ? cell : toNumber(cell);
           const unreadable =
@@ -371,6 +402,8 @@ export function parsePayrollSheet(matrix: Matrix): PayrollImportParse {
           else if (target === "bankHoliday") out.bankHolidayHours = n;
           else if (target === "entitlement") out.holidayEntitlement = n;
           else if (target === "amount") out.amount = n;
+          else if (target === "dwpHours") out.dwpHours = n;
+          else if (target === "dwpRate") out.dwpRate = n;
           else out.rate = n;
           break;
         }
@@ -453,14 +486,18 @@ export function parsePayrollSheet(matrix: Matrix): PayrollImportParse {
 /* ------------------- details-only file (NI + personal details) ------------------- */
 
 /** Turns a parsed "Employee details" row into an import row that carries no hours / rate. */
-export function detailsRowToImportRow(r: StaffDetails & { name: string; ni: string }): PayrollImportRow {
+export function detailsRowToImportRow(
+  r: StaffDetails & { name: string; ni: string },
+): PayrollImportRow {
   return {
     ...r,
     unitsHours: null,
+    dwpHours: null,
     bankHolidayHours: null,
     holidayEntitlement: null,
     comment: "",
     rate: null,
+    dwpRate: null,
     amount: null,
     fixedAmount: null,
     holidayRate: null,

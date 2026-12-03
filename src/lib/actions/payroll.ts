@@ -1075,10 +1075,12 @@ const importRow = z.object({
   name: z.string().trim().min(1).max(300),
   ni: z.string().max(60),
   unitsHours: importHours,
+  dwpHours: importHours.optional(),
   bankHolidayHours: importHours,
   holidayEntitlement: importHours,
   comment: z.string().trim().max(200),
   rate: z.number().min(0).max(10000).nullable(),
+  dwpRate: z.number().min(0).max(10000).nullable().optional(),
   fixedAmount: z.number().min(0).max(1000000).nullable().optional(),
   holidayRate: z.number().min(0).max(10000).nullable().optional(),
   dob: importDetailText,
@@ -1265,12 +1267,15 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
       const link = person ? linkByStaff.get(person.id) : undefined;
       const fileUnits = row.unitsHours;
       const fileBh = row.bankHolidayHours;
+      const fileDwp = row.dwpHours ?? null;
       let action: PayrollImportRowResult["line"];
       let units: number;
       let bh: number;
       let entitlement: number;
       let comment: string;
       let rate: number;
+      let dwpHours: number;
+      let dwpRate: number;
       let fixed: number | null;
       let holidayRate: number | null;
       if (existing) {
@@ -1279,9 +1284,13 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         entitlement = row.holidayEntitlement ?? existing.holidayEntitlement;
         comment = row.comment || existing.comment;
         rate = row.rate ?? existing.rate;
+        // a file without DWP columns never touches the DWP hours / rate already on the line
+        dwpHours = fileDwp ?? existing.dwpHours;
+        dwpRate = row.dwpRate ?? existing.dwpRate;
         // a file row with hours is an hourly line; a file row without hours may be a fixed-pay line
         fixed =
-          row.fixedAmount ?? (fileUnits !== null || fileBh !== null ? null : existing.fixedAmount);
+          row.fixedAmount ??
+          (fileUnits !== null || fileBh !== null || fileDwp !== null ? null : existing.fixedAmount);
         holidayRate = row.holidayRate ?? existing.holidayRate;
         if (!data.updateExisting) {
           action = "skip";
@@ -1290,6 +1299,8 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
           entitlement = existing.holidayEntitlement;
           comment = existing.comment;
           rate = existing.rate;
+          dwpHours = existing.dwpHours;
+          dwpRate = existing.dwpRate;
           fixed = existing.fixedAmount;
           holidayRate = existing.holidayRate;
         } else if (
@@ -1298,6 +1309,8 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
           entitlement === existing.holidayEntitlement &&
           comment === existing.comment &&
           rate === existing.rate &&
+          dwpHours === existing.dwpHours &&
+          dwpRate === existing.dwpRate &&
           fixed === existing.fixedAmount &&
           holidayRate === existing.holidayRate
         ) {
@@ -1310,11 +1323,15 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         entitlement = row.holidayEntitlement ?? 0;
         comment = row.comment;
         rate = row.rate ?? link?.rate ?? company.defaultRate;
+        dwpHours = fileDwp ?? 0;
+        dwpRate = row.dwpRate ?? 0;
         fixed = row.fixedAmount ?? null;
         holidayRate = row.holidayRate ?? null;
       }
       const { totalHours, amount } = lineTotals({
         unitsHours: units,
+        dwpHours,
+        dwpRate,
         bankHolidayHours: bh,
         holidayEntitlement: entitlement,
         rate,
@@ -1338,7 +1355,11 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         totals[action === "add" ? "added" : "updated"]++;
         totals.writtenHours = round2(totals.writtenHours + totalHours);
         totals.writtenAmount = round2(totals.writtenAmount + amount);
-        if (rate === 0 && fixed === null) totals.noRate++;
+        if (
+          fixed === null &&
+          ((rate === 0 && (dwpHours === 0 || units + bh > 0)) || (dwpHours > 0 && dwpRate === 0))
+        )
+          totals.noRate++;
       } else if (action === "unchanged") totals.unchanged++;
       else totals.skipped++;
       if (willCreate) totals.created++;
@@ -1422,10 +1443,12 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
             sheetId: sheet.id,
             staffId: staff.id,
             unitsHours: units,
+            dwpHours,
             bankHolidayHours: bh,
             holidayEntitlement: entitlement,
             comment,
             rate,
+            dwpRate,
             fixedAmount: fixed,
             holidayRate,
           })
@@ -1435,10 +1458,12 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
           .update(payrollLines)
           .set({
             unitsHours: units,
+            dwpHours,
             bankHolidayHours: bh,
             holidayEntitlement: entitlement,
             comment,
             rate,
+            dwpRate,
             fixedAmount: fixed,
             holidayRate,
           })
