@@ -58,10 +58,12 @@ const toLine = (r: typeof payrollLines.$inferSelect, referredByName?: string): P
   sheetId: r.sheetId,
   staffId: r.staffId,
   unitsHours: r.unitsHours,
+  dwpHours: r.dwpHours,
   bankHolidayHours: r.bankHolidayHours,
   holidayEntitlement: r.holidayEntitlement,
   comment: r.comment,
   rate: r.rate,
+  dwpRate: r.dwpRate,
   uniformCost: r.uniformCost,
   fixedAmount: r.fixedAmount ?? null,
   holidayRate: r.holidayRate ?? null,
@@ -334,8 +336,8 @@ export const listPayrollSheets = createServerFn({ method: "POST" })
     const res = await db.execute(sql`
       SELECT s.id, s.company_id, s.month, s.status, s.notes,
              count(l.id)::int AS lines,
-             COALESCE(sum(l.units_hours + l.bank_holiday_hours), 0)::float AS total_hours,
-             COALESCE(sum(COALESCE(l.fixed_amount, round((l.units_hours + l.bank_holiday_hours) * l.rate + CASE WHEN l.holiday_rate IS NULL THEN 0 ELSE l.holiday_entitlement * l.holiday_rate END, 2))), 0)::float AS amount
+             COALESCE(sum(l.units_hours + l.dwp_hours + l.bank_holiday_hours), 0)::float AS total_hours,
+             COALESCE(sum(COALESCE(l.fixed_amount, round((l.units_hours + l.bank_holiday_hours) * l.rate + l.dwp_hours * l.dwp_rate + CASE WHEN l.holiday_rate IS NULL THEN 0 ELSE l.holiday_entitlement * l.holiday_rate END, 2))), 0)::float AS amount
       FROM payroll_sheets s LEFT JOIN payroll_lines l ON l.sheet_id = s.id
       WHERE s.company_id = ${data.companyId}
       GROUP BY s.id ORDER BY s.month DESC`);
@@ -648,10 +650,12 @@ const hoursNum = z.number().min(0).max(100000);
 const linePatch = z
   .object({
     unitsHours: hoursNum,
+    dwpHours: hoursNum,
     bankHolidayHours: hoursNum,
     holidayEntitlement: hoursNum,
     comment: z.string().trim().max(200),
     rate: z.number().min(0).max(10000),
+    dwpRate: z.number().min(0).max(10000),
     uniformCost: z.number().finite().min(0).max(1000000).multipleOf(0.01),
     fixedAmount: z.number().min(0).max(1000000).nullable(),
     holidayRate: z.number().min(0).max(10000).nullable(),

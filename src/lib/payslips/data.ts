@@ -14,10 +14,16 @@ export interface PayslipRow {
   /** The company's address for the payslip header ("" when none is set). */
   companyAddress: string;
   month: string;
+  /** Other site hours. */
   unitsHours: number;
+  /** DWP site hours. */
+  dwpHours: number;
   bankHolidayHours: number;
   holidayEntitlement: number;
+  /** Other site rate. */
   rate: number;
+  /** DWP site rate. */
+  dwpRate: number;
   holidayRate: number | null;
   uniformCost?: number;
   fixedAmount: number | null;
@@ -35,9 +41,11 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 export function payslipTotals(p: PayslipRow) {
   return lineTotals({
     unitsHours: p.unitsHours,
+    dwpHours: p.dwpHours,
     bankHolidayHours: p.bankHolidayHours,
     holidayEntitlement: p.holidayEntitlement,
     rate: p.rate,
+    dwpRate: p.dwpRate,
     holidayRate: p.holidayRate,
     uniformCost: p.uniformCost ?? 0,
     fixedAmount: p.fixedAmount,
@@ -63,10 +71,16 @@ function baseEarningLines(p: PayslipRow): EarningLine[] {
   }
   const out: EarningLine[] = [];
   const workedPay = r2(p.unitsHours * p.rate);
-  // Same order as the sheet: round the total hours first, then multiply by the rate.
-  const withBankHoliday = r2(payslipTotals(p).totalHours * p.rate);
+  // Running totals so every printed line adds up to exactly the sheet's figure.
+  const withBankHoliday = r2((p.unitsHours + p.bankHolidayHours) * p.rate);
+  const withDwp = r2((p.unitsHours + p.bankHolidayHours) * p.rate + p.dwpHours * p.dwpRate);
   if (p.unitsHours > 0)
-    out.push({ label: "Hours worked", hours: p.unitsHours, rate: p.rate, amount: workedPay });
+    out.push({
+      label: "Hours worked (other site)",
+      hours: p.unitsHours,
+      rate: p.rate,
+      amount: workedPay,
+    });
   if (p.bankHolidayHours > 0)
     out.push({
       label: "Bank holiday hours",
@@ -74,13 +88,20 @@ function baseEarningLines(p: PayslipRow): EarningLine[] {
       rate: p.rate,
       amount: r2(withBankHoliday - workedPay),
     });
+  if (p.dwpHours > 0)
+    out.push({
+      label: "Hours worked (DWP site)",
+      hours: p.dwpHours,
+      rate: p.dwpRate,
+      amount: r2(withDwp - withBankHoliday),
+    });
   if (p.holidayRate !== null && p.holidayEntitlement > 0) {
     const total = payslipTotals(p).amount;
     out.push({
       label: "Holiday pay",
       hours: p.holidayEntitlement,
       rate: p.holidayRate,
-      amount: r2(total - withBankHoliday),
+      amount: r2(total - withDwp),
     });
   }
   return out;
@@ -90,6 +111,8 @@ function baseEarningLines(p: PayslipRow): EarningLine[] {
 export function payslipIssue(p: PayslipRow): string | null {
   if (!p.ni.trim()) return "No NI number";
   if (payslipTotals(p).amount === 0) return "No pay this month";
-  if (p.fixedAmount === null && p.rate <= 0 && payslipTotals(p).totalHours > 0) return "Rate is 0";
+  if (p.fixedAmount === null && p.rate <= 0 && p.unitsHours + p.bankHolidayHours > 0)
+    return "Other site rate is 0";
+  if (p.fixedAmount === null && p.dwpRate <= 0 && p.dwpHours > 0) return "DWP site rate is 0";
   return null;
 }

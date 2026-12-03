@@ -564,6 +564,12 @@ export const payrollLines = pgTable(
     fixedAmount: numeric("fixed_amount", { precision: 10, scale: 2, mode: "number" }),
     // NULL = holiday entitlement is information only. Set = those hours are paid at this rate.
     holidayRate: numeric("holiday_rate", { precision: 10, scale: 2, mode: "number" }),
+    // DWP site: hours worked at the DWP site and the (different) rate paid for them.
+    // units_hours / rate are the "Other site" hours and rate.
+    dwpHours: numeric("dwp_hours", { precision: 10, scale: 2, mode: "number" })
+      .notNull()
+      .default(0),
+    dwpRate: numeric("dwp_rate", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
     // The staff member who referred this person (optional, information only).
     referredByStaffId: text("referred_by_staff_id").references(() => payrollStaff.id, {
       onDelete: "set null",
@@ -617,10 +623,7 @@ export const salaryEntries = pgTable(
     deduction: money("deduction").notNull().default(0),
     deductionNote: text("deduction_note"),
     // Expenses of this person for the month: [{ amount, note }], at most 5. [] = 0.
-    expenses: jsonb("expenses")
-      .$type<{ amount: number; note?: string }[]>()
-      .notNull()
-      .default([]),
+    expenses: jsonb("expenses").$type<{ amount: number; note?: string }[]>().notNull().default([]),
     checkStatus: text("check_status").notNull().default(""), // "" | Reviewed | Verified
     flag: text("flag").notNull().default(""), // the sheet's "Client" column (e.g. "pay back")
     // { [payrollCompanyId]: amount } — sparse, so adding a company needs no migration.

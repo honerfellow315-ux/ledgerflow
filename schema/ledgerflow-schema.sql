@@ -581,3 +581,7 @@ ALTER TABLE payroll_lines
 -- Invoice line items: "Hours" flag (see schema/invoice-line-hours-migration.sql)
 ALTER TABLE invoice_line_items
   ADD COLUMN IF NOT EXISTS is_hours boolean NOT NULL DEFAULT false;
+
+-- Payroll lines: DWP site hours + rate (see schema/payroll-dwp-site-migration.sql)
+ALTER TABLE payroll_lines ADD COLUMN IF NOT EXISTS dwp_hours numeric(10,2) NOT NULL DEFAULT 0;
+ALTER TABLE payroll_lines ADD COLUMN IF NOT EXISTS dwp_rate  numeric(10,2) NOT NULL DEFAULT 0;

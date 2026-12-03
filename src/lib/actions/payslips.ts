@@ -71,9 +71,11 @@ const lineSelect = {
   name: payrollStaff.name,
   ni: payrollStaff.ni,
   unitsHours: payrollLines.unitsHours,
+  dwpHours: payrollLines.dwpHours,
   bankHolidayHours: payrollLines.bankHolidayHours,
   holidayEntitlement: payrollLines.holidayEntitlement,
   rate: payrollLines.rate,
+  dwpRate: payrollLines.dwpRate,
   holidayRate: payrollLines.holidayRate,
   uniformCost: payrollLines.uniformCost,
   fixedAmount: payrollLines.fixedAmount,
@@ -85,9 +87,11 @@ function toRow(
     name: string;
     ni: string;
     unitsHours: number;
+    dwpHours: number;
     bankHolidayHours: number;
     holidayEntitlement: number;
     rate: number;
+    dwpRate: number;
     holidayRate: number | null;
     uniformCost: number;
     fixedAmount: number | null;
@@ -102,9 +106,11 @@ function toRow(
     companyAddress: head.address,
     month: head.month,
     unitsHours: r.unitsHours,
+    dwpHours: r.dwpHours,
     bankHolidayHours: r.bankHolidayHours,
     holidayEntitlement: r.holidayEntitlement,
     rate: r.rate,
+    dwpRate: r.dwpRate,
     holidayRate: r.holidayRate,
     uniformCost: r.uniformCost,
     fixedAmount: r.fixedAmount,
@@ -175,9 +181,11 @@ export const listPayslips = createServerFn({ method: "GET" })
       .select({
         ni: payrollStaff.ni,
         unitsHours: payrollLines.unitsHours,
+        dwpHours: payrollLines.dwpHours,
         bankHolidayHours: payrollLines.bankHolidayHours,
         holidayEntitlement: payrollLines.holidayEntitlement,
         rate: payrollLines.rate,
+        dwpRate: payrollLines.dwpRate,
         holidayRate: payrollLines.holidayRate,
         uniformCost: payrollLines.uniformCost,
         fixedAmount: payrollLines.fixedAmount,

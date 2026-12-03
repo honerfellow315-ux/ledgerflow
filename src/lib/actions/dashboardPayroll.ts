@@ -53,8 +53,8 @@ export const dashboardPayrollHours = createServerFn({ method: "GET" })
     const res = await db.execute(sql`
       SELECT c.id, c.name, c.active, s.status,
              count(l.id)::int AS lines,
-             COALESCE(sum(l.units_hours + l.bank_holiday_hours), 0)::float AS hours,
-             COALESCE(sum(COALESCE(l.fixed_amount, round((l.units_hours + l.bank_holiday_hours) * l.rate + CASE WHEN l.holiday_rate IS NULL THEN 0 ELSE l.holiday_entitlement * l.holiday_rate END, 2))), 0)::float AS amount
+             COALESCE(sum(l.units_hours + l.dwp_hours + l.bank_holiday_hours), 0)::float AS hours,
+             COALESCE(sum(COALESCE(l.fixed_amount, round((l.units_hours + l.bank_holiday_hours) * l.rate + l.dwp_hours * l.dwp_rate + CASE WHEN l.holiday_rate IS NULL THEN 0 ELSE l.holiday_entitlement * l.holiday_rate END, 2))), 0)::float AS amount
       FROM payroll_companies c
       LEFT JOIN payroll_sheets s ON s.company_id = c.id AND s.month = ${month}
       LEFT JOIN payroll_lines l ON l.sheet_id = s.id

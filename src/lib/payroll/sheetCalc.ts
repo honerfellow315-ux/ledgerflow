@@ -1,8 +1,10 @@
 /**
  * Payroll sheet arithmetic — the single place the "All Payroll Format" Excel formulas live.
  *
- *   Total Hours = Units (Hours) + Bank Holiday Hours          (E = C + B)
- *   Amount      = Rate x Total Hours (+ Holiday Entitlement x Holiday Rate, when that is set)
+ *   Total Hours = Other site hours + DWP hours + Bank Holiday Hours
+ *   Amount      = Other site rate x (Other site hours + Bank Holiday Hours)
+ *                 + DWP rate x DWP hours
+ *                 (+ Holiday Entitlement x Holiday Rate, when that is set)
  *   Uniform cost is added to hourly or fixed pay for this month.
  *   Fixed pay   = Fixed Amount + Uniform cost, whatever its hours
  *   Age         = whole years from DOB                         (J = DATEDIF)
@@ -26,10 +28,18 @@ export interface LineTotals {
 export function lineTotals(
   l: Pick<PayrollLine, "unitsHours" | "bankHolidayHours" | "rate"> &
     Partial<
-      Pick<PayrollLine, "holidayEntitlement" | "fixedAmount" | "holidayRate" | "uniformCost">
+      Pick<
+        PayrollLine,
+        | "holidayEntitlement"
+        | "fixedAmount"
+        | "holidayRate"
+        | "uniformCost"
+        | "dwpHours"
+        | "dwpRate"
+      >
     >,
 ): LineTotals {
-  const totalHours = round2(n(l.unitsHours) + n(l.bankHolidayHours));
+  const totalHours = round2(n(l.unitsHours) + n(l.dwpHours) + n(l.bankHolidayHours));
   if (typeof l.fixedAmount === "number" && Number.isFinite(l.fixedAmount)) {
     return { totalHours, amount: round2(l.fixedAmount + n(l.uniformCost)) };
   }
@@ -37,12 +47,21 @@ export function lineTotals(
     typeof l.holidayRate === "number" && Number.isFinite(l.holidayRate)
       ? n(l.holidayEntitlement) * l.holidayRate
       : 0;
-  return { totalHours, amount: round2(n(l.rate) * totalHours + holidayPay + n(l.uniformCost)) };
+  return {
+    totalHours,
+    amount: round2(
+      n(l.rate) * (n(l.unitsHours) + n(l.bankHolidayHours)) +
+        n(l.dwpRate) * n(l.dwpHours) +
+        holidayPay +
+        n(l.uniformCost),
+    ),
+  };
 }
 
 export interface SheetTotals {
   lines: number;
   unitsHours: number;
+  dwpHours: number;
   bankHolidayHours: number;
   totalHours: number;
   amount: number;
@@ -50,18 +69,21 @@ export interface SheetTotals {
 
 export function sumLines(lines: readonly PayrollLine[]): SheetTotals {
   let unitsHours = 0;
+  let dwpHours = 0;
   let bankHolidayHours = 0;
   let amount = 0;
   for (const l of lines) {
     unitsHours += n(l.unitsHours);
+    dwpHours += n(l.dwpHours);
     bankHolidayHours += n(l.bankHolidayHours);
     amount += lineTotals(l).amount;
   }
   return {
     lines: lines.length,
     unitsHours: round2(unitsHours),
+    dwpHours: round2(dwpHours),
     bankHolidayHours: round2(bankHolidayHours),
-    totalHours: round2(unitsHours + bankHolidayHours),
+    totalHours: round2(unitsHours + dwpHours + bankHolidayHours),
     amount: round2(amount),
   };
 }
@@ -103,8 +125,12 @@ export function lineWarnings(
   if (!staff) return out;
   const { totalHours } = lineTotals(line);
 
-  if (line.rate <= 0 && totalHours > 0 && line.fixedAmount == null)
-    out.push({ severity: "error", text: "Rate is 0" });
+  if (line.fixedAmount == null) {
+    if (line.rate <= 0 && n(line.unitsHours) + n(line.bankHolidayHours) > 0)
+      out.push({ severity: "error", text: "Other site rate is 0" });
+    if (n(line.dwpRate) <= 0 && n(line.dwpHours) > 0)
+      out.push({ severity: "error", text: "DWP site rate is 0" });
+  }
   if (staff.contractStatus === "P45" && totalHours > 0)
     out.push({ severity: "warn", text: "Has hours but contract status is P45" });
   if (!staff.active && totalHours > 0)

@@ -46,12 +46,18 @@ export interface PayrollLine {
   id: string;
   sheetId: string;
   staffId: string;
+  /** Other site hours. */
   unitsHours: number;
+  /** DWP site hours. */
+  dwpHours: number;
   bankHolidayHours: number;
   /** Information only — not part of Total Hours (matches the Excel formula). */
   holidayEntitlement: number;
   comment: string;
+  /** Other site rate. */
   rate: number;
+  /** DWP site rate. */
+  dwpRate: number;
   /** Fixed monthly pay (guards not paid by hours). null = Amount is Rate x Total Hours. */
   /** Additional uniform cost for this company/month only. */
   uniformCost?: number;

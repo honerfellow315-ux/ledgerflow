@@ -155,12 +155,14 @@ export async function buildPayrollWorkbook(
       row.getCell(2).value = line.unitsHours;
       row.getCell(3).value = line.bankHolidayHours;
       row.getCell(4).value = line.holidayEntitlement || null;
-      row.getCell(5).value = { formula: `C${r}+B${r}`, result: t.totalHours };
+      // DWP hours are not a column in this Excel layout, so with DWP hours write the real total
+      row.getCell(5).value =
+        (line.dwpHours ?? 0) > 0 ? t.totalHours : { formula: `C${r}+B${r}`, result: t.totalHours };
       row.getCell(6).value = line.comment || null;
       row.getCell(7).value = line.rate;
       // normal line: live formula. Fixed pay / paid holiday: the real figure (the formula would not match)
       row.getCell(8).value =
-        line.fixedAmount != null || line.holidayRate != null
+        line.fixedAmount != null || line.holidayRate != null || (line.dwpHours ?? 0) > 0
           ? t.amount
           : { formula: `G${r}*E${r}+R${r}`, result: t.amount };
       row.getCell(18).value = line.uniformCost ?? 0;

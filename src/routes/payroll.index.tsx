@@ -926,7 +926,7 @@ function PayrollPageContent() {
             <SummaryCard
               label="Total working hours"
               value={hrs(allTotals.totalHours)}
-              sublabel={`${hrs(allTotals.unitsHours)} units + ${hrs(allTotals.bankHolidayHours)} bank holiday`}
+              sublabel={`${hrs(allTotals.unitsHours)} other site + ${hrs(allTotals.dwpHours)} DWP + ${hrs(allTotals.bankHolidayHours)} bank holiday`}
               icon={FileSpreadsheet}
             />
             <SummaryCard
@@ -1048,7 +1048,7 @@ function PayrollPageContent() {
                       <tr className="text-[10px] font-bold uppercase tracking-wide">
                         <th className="sticky left-0 z-20 bg-surface-muted" />
                         <th
-                          colSpan={10}
+                          colSpan={12}
                           className="border-l border-border bg-info-soft px-3 py-1 text-center text-primary"
                         >
                           Employment
@@ -1068,12 +1068,14 @@ function PayrollPageContent() {
                         <TH className="sticky left-0 z-20 min-w-[220px] bg-surface-muted">
                           Employee name
                         </TH>
-                        <TH align="right">Units (hours)</TH>
+                        <TH align="right">Other site hours</TH>
+                        <TH align="right">DWP hours</TH>
                         <TH align="right">Bank holiday hrs</TH>
                         <TH align="right">Holiday entitlement</TH>
                         <TH align="right">Total hours</TH>
                         <TH>Comment</TH>
-                        <TH align="right">Rate</TH>
+                        <TH align="right">Other site rate</TH>
+                        <TH align="right">DWP site rate</TH>
                         <TH align="right">Holiday rate</TH>
                         <TH align="right">Fixed amount</TH>
                         <TH align="right">Uniform cost (£)</TH>
@@ -1131,6 +1133,14 @@ function PayrollPageContent() {
                             </TD>
                             <TD align="right">
                               <NumCell
+                                label={`DWP hours for ${r.staff.name}`}
+                                value={r.line.dwpHours}
+                                disabled={!canEdit}
+                                onCommit={(n) => saveLine(r.line.id, { dwpHours: n })}
+                              />
+                            </TD>
+                            <TD align="right">
+                              <NumCell
                                 label={`Bank holiday hours for ${r.staff.name}`}
                                 value={r.line.bankHolidayHours}
                                 disabled={!canEdit}
@@ -1171,6 +1181,14 @@ function PayrollPageContent() {
                                 value={r.line.rate}
                                 disabled={!canEdit}
                                 onCommit={(n) => saveLine(r.line.id, { rate: n })}
+                              />
+                            </TD>
+                            <TD align="right">
+                              <NumCell
+                                label={`DWP site rate for ${r.staff.name}`}
+                                value={r.line.dwpRate}
+                                disabled={!canEdit}
+                                onCommit={(n) => saveLine(r.line.id, { dwpRate: n })}
                               />
                             </TD>
                             <TD align="right">
@@ -1252,12 +1270,16 @@ function PayrollPageContent() {
                           {hrs(totals.unitsHours)}
                         </TD>
                         <TD align="right" mono>
+                          {hrs(totals.dwpHours)}
+                        </TD>
+                        <TD align="right" mono>
                           {hrs(totals.bankHolidayHours)}
                         </TD>
                         <TD />
                         <TD align="right" mono>
                           {hrs(totals.totalHours)}
                         </TD>
+                        <TD />
                         <TD />
                         <TD />
                         <TD />
