@@ -1123,6 +1123,10 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
       createMissing: z.boolean(),
       updateExisting: z.boolean(),
       fillDetails: z.boolean(),
+      /** File holds only NI + personal details (no hours): fill the people already on this sheet, touch nothing else. */
+      detailsOnly: z.boolean().optional(),
+      /** With detailsOnly: replace values that are already saved with the file's values. */
+      overwriteDetails: z.boolean().optional(),
       rows: z.array(importRow).max(1500),
     }),
   )
@@ -1134,6 +1138,11 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
       data.createMissing && hasPermission(actor.role, actor.permissions, "staff", "create");
     const canFill =
       data.fillDetails && hasPermission(actor.role, actor.permissions, "staff", "edit");
+    const detailsOnly = data.detailsOnly === true;
+    const overwrite =
+      detailsOnly &&
+      data.overwriteDetails === true &&
+      hasPermission(actor.role, actor.permissions, "staff", "edit");
 
     const [staffRows, links, lines] = await Promise.all([
       db.select().from(payrollStaff),
@@ -1198,6 +1207,48 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         rate: 0,
         amount: 0,
       });
+
+      // ---- details-only file: fill the details of people already on this sheet, nothing else ----
+      if (detailsOnly) {
+        if (!person) {
+          out.push(blank(match));
+          continue;
+        }
+        if (!lineByStaff.has(person.id)) {
+          out.push(blank("notOnSheet"));
+          continue;
+        }
+        const dFills: Partial<Record<StaffDetailField, string>> = {};
+        if (canFill || overwrite) {
+          for (const f of STAFF_DETAIL_FIELDS) {
+            if (f === "contractStatus" || f === "employmentEndDate") continue; // per company
+            const value = cleanDetail(f, row[f]);
+            if (!value) continue;
+            if (!person[f] || (overwrite && person[f] !== value)) dFills[f] = value;
+          }
+        }
+        const dKeys = Object.keys(dFills) as StaffDetailField[];
+        if (dKeys.length > 0) {
+          totals.filledStaff++;
+          totals.filledFields += dKeys.length;
+        } else totals.unchanged++;
+        out.push({ ...blank("matched"), fills: dKeys.length });
+        if (data.apply && dKeys.length > 0) {
+          const set: Record<string, unknown> = {};
+          for (const [f, v] of Object.entries(dFills)) {
+            const column = payrollStaff[f as StaffDetailField];
+            set[f] = overwrite
+              ? v
+              : sql`CASE WHEN ${column} IS NULL OR ${column} = '' THEN ${v}::text ELSE ${column} END`;
+          }
+          await db
+            .update(payrollStaff)
+            .set(set as PgUpdateSetSource<typeof payrollStaff>)
+            .where(eq(payrollStaff.id, person.id));
+          applied++;
+        }
+        continue;
+      }
 
       const willCreate = !person && match === "notFound" && canCreate;
       if (!person && !willCreate) {
@@ -1414,7 +1465,9 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         entityId: sheet.id,
         label: `${await sheetLabel(sheet)} — Excel import`,
         // counts only — never names, NI or bank values
-        details: `${totals.added} added, ${totals.updated} updated, ${totals.created} new staff, ${totals.filledFields} empty staff fields filled`,
+        details: detailsOnly
+          ? `details-only import: ${totals.filledFields} staff fields filled${overwrite ? " (overwrite on)" : ""}`
+          : `${totals.added} added, ${totals.updated} updated, ${totals.created} new staff, ${totals.filledFields} empty staff fields filled`,
       });
     }
 

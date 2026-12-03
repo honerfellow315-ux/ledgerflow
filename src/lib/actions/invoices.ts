@@ -44,8 +44,10 @@ const invoiceInput = z.object({
     .optional()
     .transform((v) => (v === undefined ? undefined : v.trim() || null)),
   amountExVat: money,
-  hours: hoursAmount.optional(),
-  rate: money.optional(),
+  // 0 / missing-on-edit clears them (stored as NULL), so switching an invoice from Hours x Rate
+  // to a fixed amount or line items really removes the hours and rate.
+  hours: hoursAmount.optional().transform((v) => (v === undefined ? undefined : v > 0 ? v : null)),
+  rate: money.optional().transform((v) => (v === undefined ? undefined : v > 0 ? v : null)),
   // Payroll split. 0 / missing clears it (stored as NULL), so switching an
   // invoice back to a single rate really removes the split.
   payrollHours: hoursAmount
@@ -197,7 +199,7 @@ export const updateInvoice = createServerFn({ method: "POST" })
         const touched = frozen.some(
           (k) =>
             patchFields[k] !== undefined &&
-            String(patchFields[k]) !== String((current as Record<string, unknown>)[k] ?? ""),
+            String(patchFields[k] ?? "") !== String((current as Record<string, unknown>)[k] ?? ""),
         );
         // The edit dialog re-sends line items on every save, so only a changed
         // total counts as touching the money.

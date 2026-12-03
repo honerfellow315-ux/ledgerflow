@@ -75,7 +75,13 @@ export interface PayrollImportParse {
   found: boolean;
 }
 
-export type PayrollImportMatch = "matched" | "new" | "notFound" | "ambiguous" | "niConflict";
+export type PayrollImportMatch =
+  | "matched"
+  | "new"
+  | "notFound"
+  | "ambiguous"
+  | "niConflict"
+  | "notOnSheet";
 export type PayrollImportLineAction = "add" | "update" | "unchanged" | "skip" | "none";
 
 export interface PayrollImportRowResult {
@@ -442,4 +448,21 @@ export function parsePayrollSheet(matrix: Matrix): PayrollImportParse {
     }
   }
   return { rows, skippedRows, duplicates, mergedRows, mismatches, invalid, found: true };
+}
+
+/* ------------------- details-only file (NI + personal details) ------------------- */
+
+/** Turns a parsed "Employee details" row into an import row that carries no hours / rate. */
+export function detailsRowToImportRow(r: StaffDetails & { name: string; ni: string }): PayrollImportRow {
+  return {
+    ...r,
+    unitsHours: null,
+    bankHolidayHours: null,
+    holidayEntitlement: null,
+    comment: "",
+    rate: null,
+    amount: null,
+    fixedAmount: null,
+    holidayRate: null,
+  };
 }

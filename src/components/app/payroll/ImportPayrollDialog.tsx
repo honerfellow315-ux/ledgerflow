@@ -22,7 +22,9 @@ import {
 import { Field } from "@/components/app/Field";
 import { importPayrollSheet } from "@/lib/actions/payroll";
 import { readFileToSheets, type SheetMatrix } from "@/lib/payroll/excel";
+import { parseStaffDetails } from "@/lib/payroll/detailsImport";
 import {
+  detailsRowToImportRow,
   parsePayrollSheet,
   type PayrollImportMatch,
   type PayrollImportLineAction,
@@ -42,6 +44,7 @@ const MATCH_LABEL: Record<PayrollImportMatch, string> = {
   notFound: "Not found",
   ambiguous: "Same name twice",
   niConflict: "NI differs",
+  notOnSheet: "Not on this sheet",
 };
 
 const LINE_LABEL: Record<PayrollImportLineAction, string> = {
@@ -87,6 +90,9 @@ export function ImportPayrollDialog({
   const [updateExisting, setUpdateExisting] = useState(true);
   const [createMissing, setCreateMissing] = useState(true);
   const [fillDetails, setFillDetails] = useState(true);
+  // true when the file holds only NI + personal details (no hours): matched people on this sheet get their details filled
+  const [detailsOnly, setDetailsOnly] = useState(false);
+  const [overwriteDetails, setOverwriteDetails] = useState(false);
 
   const [preview, setPreview] = useState<PayrollImportResult | null>(null);
   const [previewing, setPreviewing] = useState(false);
@@ -102,6 +108,7 @@ export function ImportPayrollDialog({
     setTab("");
     setError("");
     setPreview(null);
+    setDetailsOnly(false);
   }
 
   useEffect(() => {
@@ -115,15 +122,36 @@ export function ImportPayrollDialog({
     setReading(true);
     try {
       const { sheets } = await readFileToSheets(file);
-      const parsed = sheets
+      let parsed = sheets
         .map((s: SheetMatrix) => ({ name: s.name, parse: parsePayrollSheet(s.matrix) }))
         .filter((t) => t.parse.found);
+      let onlyDetails = false;
+      if (parsed.length === 0) {
+        // no hours columns: maybe a details-only file (Employee Name + NI Number + address, post code, bank ...)
+        parsed = sheets
+          .map((s: SheetMatrix) => ({ name: s.name, details: parseStaffDetails(s.matrix) }))
+          .filter((t) => t.details.found && t.details.rows.length > 0)
+          .map((t) => ({
+            name: t.name,
+            parse: {
+              rows: t.details.rows.map(detailsRowToImportRow),
+              skippedRows: t.details.skippedRows,
+              duplicates: [],
+              mergedRows: 0,
+              mismatches: [],
+              invalid: t.details.invalid,
+              found: true,
+            } as PayrollImportParse,
+          }));
+        onlyDetails = parsed.length > 0;
+      }
       if (parsed.length === 0) {
         setError(
-          "This doesn't look like the All Payroll Format file — a header row with “Employee Name” and “Units (Hours)” was not found.",
+          "This file was not recognised. It needs a header row with “Employee Name” and “NI Number” (details file), or “Employee Name” and “Units (Hours)” (All Payroll Format).",
         );
         return;
       }
+      setDetailsOnly(onlyDetails);
       setTabs(parsed);
       // prefer the tab named after this sheet's month ("August 2026"), else the first one
       const label = formatMonthLabel(month).toLowerCase();
@@ -150,6 +178,8 @@ export function ImportPayrollDialog({
         createMissing: createMissing && canCreateStaff,
         updateExisting,
         fillDetails: fillDetails && canEditStaff,
+        detailsOnly,
+        overwriteDetails: detailsOnly && overwriteDetails && canEditStaff,
         rows,
       },
     })
@@ -171,6 +201,8 @@ export function ImportPayrollDialog({
     createMissing,
     updateExisting,
     fillDetails,
+    detailsOnly,
+    overwriteDetails,
     canCreateStaff,
     canEditStaff,
   ]);
@@ -186,12 +218,16 @@ export function ImportPayrollDialog({
           createMissing: createMissing && canCreateStaff,
           updateExisting,
           fillDetails: fillDetails && canEditStaff,
+          detailsOnly,
+          overwriteDetails: detailsOnly && overwriteDetails && canEditStaff,
           rows,
         },
       });
       await refresh();
       toast.success(
-        `Imported: ${res.added} added, ${res.updated} updated${res.created ? `, ${res.created} new staff` : ""}.`,
+        detailsOnly
+          ? `Details filled for ${res.filledStaff} people (${res.filledFields} fields).`
+          : `Imported: ${res.added} added, ${res.updated} updated${res.created ? `, ${res.created} new staff` : ""}.`,
       );
       onOpenChange(false);
     } catch (err) {
@@ -202,7 +238,9 @@ export function ImportPayrollDialog({
   }
 
   const problems = preview
-    ? preview.rows.filter((r) => ["notFound", "ambiguous", "niConflict"].includes(r.match))
+    ? preview.rows.filter((r) =>
+        ["notFound", "ambiguous", "niConflict", "notOnSheet"].includes(r.match),
+      )
     : [];
   const writes = preview
     ? preview.added + preview.updated + preview.created + preview.filledStaff
@@ -217,7 +255,9 @@ export function ImportPayrollDialog({
             Import Excel — {companyName} ({formatMonthLabel(month)})
           </DialogTitle>
           <DialogDescription>
-            Choose your All Payroll Format file. Hours, bank holiday hours, comment and rate go onto
+            Choose your All Payroll Format file — or a details-only file (Employee Name, NI Number,
+            address, post code, account holder name ...): people already on this sheet are found by
+            NI number and their details are filled in. For the full format: hours, bank holiday hours, comment and rate go onto
             this sheet; Total Hours and Amount are worked out again by the app. You see a preview
             first — nothing is saved until you press Import.
           </DialogDescription>
@@ -287,6 +327,27 @@ export function ImportPayrollDialog({
                 </p>
               ) : null}
 
+              {detailsOnly ? (
+                <div className="space-y-2 rounded-md border border-border p-3">
+                  <p className="text-[12px] text-muted-foreground">
+                    Details file: people are matched by NI number (then by a unique name). Only people
+                    already on this sheet are filled; hours, rates and amounts are not touched.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="imp-overwrite"
+                      checked={overwriteDetails && canEditStaff}
+                      disabled={!canEditStaff}
+                      onCheckedChange={(v) => setOverwriteDetails(v === true)}
+                    />
+                    <Label htmlFor="imp-overwrite" className="text-[12px]">
+                      Also replace details that are already saved with the file’s values (off = only
+                      empty fields are filled)
+                      {!canEditStaff ? " (needs Staff › Edit permission)" : ""}
+                    </Label>
+                  </div>
+                </div>
+              ) : (
               <div className="space-y-2 rounded-md border border-border p-3">
                 <div className="flex items-center gap-2">
                   <Checkbox
@@ -324,6 +385,7 @@ export function ImportPayrollDialog({
                   </Label>
                 </div>
               </div>
+              )}
             </>
           ) : null}
 
@@ -333,7 +395,14 @@ export function ImportPayrollDialog({
 
           {preview ? (
             <div className="space-y-3">
-              <div className="grid gap-2 text-[12px] sm:grid-cols-4">
+              {detailsOnly ? (
+                <div className="grid gap-2 text-[12px] sm:grid-cols-3">
+                  <Stat label="People to fill" value={preview.filledStaff} />
+                  <Stat label="Fields to fill" value={preview.filledFields} />
+                  <Stat label="Nothing new" value={preview.unchanged} />
+                </div>
+              ) : null}
+              <div className={detailsOnly ? "hidden" : "grid gap-2 text-[12px] sm:grid-cols-4"}>
                 <Stat label="To add" value={preview.added} />
                 <Stat label="To update" value={preview.updated} />
                 <Stat label="New staff" value={preview.created} />
@@ -343,7 +412,7 @@ export function ImportPayrollDialog({
                   hint={`${preview.filledStaff} people`}
                 />
               </div>
-              <p className="text-[12px] text-muted-foreground">
+              <p className={detailsOnly ? "hidden" : "text-[12px] text-muted-foreground"}>
                 Hours written: <b className="text-foreground">{num(preview.writtenHours)}</b> ·
                 Amount: <b className="text-foreground">{formatMoney(preview.writtenAmount)}</b> —
                 compare with “Total Working hours” / “Total Amount” at the top of your Excel file.
@@ -368,7 +437,33 @@ export function ImportPayrollDialog({
                 </p>
               ) : null}
 
-              <div className="max-h-64 overflow-auto rounded-md border border-border">
+              {detailsOnly ? (
+                <div className="max-h-64 overflow-auto rounded-md border border-border">
+                  <table className="w-full border-collapse text-[12px]">
+                    <thead className="sticky top-0 bg-surface-muted text-left">
+                      <tr className="h-8">
+                        <th className="px-2 font-medium">Name</th>
+                        <th className="px-2 font-medium">Staff</th>
+                        <th className="px-2 text-right font-medium">Fields filled</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.rows.map((r, i) => (
+                        <tr key={`${r.name}-${i}`} className="h-8 border-t border-border">
+                          <td className="px-2">{r.name}</td>
+                          <td className="px-2">{MATCH_LABEL[r.match]}</td>
+                          <td className="px-2 text-right">{r.match === "matched" ? r.fills : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+              <div
+                className={
+                  detailsOnly ? "hidden" : "max-h-64 overflow-auto rounded-md border border-border"
+                }
+              >
                 <table className="w-full min-w-[560px] border-collapse text-[12px]">
                   <thead className="sticky top-0 bg-surface-muted text-left">
                     <tr className="h-8">

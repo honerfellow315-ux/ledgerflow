@@ -1,12 +1,18 @@
 import type { CSSProperties } from "react";
-import { formatDate, formatMoney, round2, type InvoiceViewWithCredit } from "@/lib/ledger/calc";
+import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import type { Client, Settings } from "@/lib/ledger/types";
+import type { OutstandingRow } from "@/routes/statements.index";
 
-const STATUS_LABEL = { paid: "Paid", partial: "Partially paid", unpaid: "Unpaid" } as const;
+const DUE_STATUS_LABEL = { due: "Due", overdue: "Overdue" } as const;
 
 /**
- * Print-only "Invoice Statement": the client's invoices and where each one stands, with NO account
- * ledger. It reuses the page frame, letterhead handling and `sd-*` classes of the account statement
+ * Print-only "Invoice Statement". It is the part of the account statement that sits ABOVE the
+ * Account Ledger, copied exactly: letterhead / business header, "Statement for" block, the three
+ * summary boxes (Total Outstanding, Overdue Amount, Due Amount) and the Outstanding Invoices table.
+ * There is no account ledger, no running balance, no totals summary and no credit-note
+ * reconciliation here.
+ *
+ * It reuses the page frame, letterhead handling and `sd-*` classes of the account statement
  * (StatementDocument / StatementDocumentSafari in routes/statements.index.tsx), so it prints on the
  * billing company's saved letterhead through the same window.print() path. Those two components
  * are untouched; only one of the statement documents is rendered at a time.
@@ -15,14 +21,18 @@ export function InvoiceStatusDocument({
   settings,
   client,
   endClientLabel,
-  invoices,
+  outstandingInvoices,
+  outstandingTotals,
   statementDate,
   safari,
 }: {
   settings: Settings;
   client: Client;
   endClientLabel?: string | undefined;
-  invoices: InvoiceViewWithCredit[];
+  /** Unpaid invoices for this client, already narrowed to the on-screen Due/Overdue filter. */
+  outstandingInvoices: OutstandingRow[];
+  /** Always the full (unfiltered) totals, matching the three summary boxes on screen. */
+  outstandingTotals: { total: number; overdue: number; due: number };
   statementDate: string;
   /** Same switch as the account statement: Safari/iOS needs the other letterhead technique. */
   safari: boolean;
@@ -41,23 +51,6 @@ export function InvoiceStatusDocument({
       ? ({ "--sd-letterhead-image": `url(${letterhead})` } as CSSProperties)
       : undefined;
   const wrapperClass = safari ? "statement-doc-safari" : "statement-doc";
-
-  const sorted = [...invoices].sort(
-    (a, b) => a.invoiceDate.localeCompare(b.invoiceDate) || a.number.localeCompare(b.number),
-  );
-  const count = { paid: 0, partial: 0, unpaid: 0 };
-  let total = 0;
-  let settled = 0;
-  let outstanding = 0;
-  const lines = sorted.map((v) => {
-    const left = round2(v.effectiveOutstanding);
-    const done = round2(v.total - left);
-    count[v.effectiveStatus] += 1;
-    total += v.total;
-    settled += done;
-    outstanding += left;
-    return { v, left, done };
-  });
 
   return (
     <div
@@ -100,7 +93,7 @@ export function InvoiceStatusDocument({
                   </div>
                 )}
                 <div className="sd-title-block">
-                  <h2 className="sd-title">Invoice Statement</h2>
+                  <h2 className="sd-title">Statement of Account</h2>
                   <p className="sd-lines">Statement date: {formatDate(statementDate)}</p>
                   {client.accountReference ? (
                     <p className="sd-lines">Account ref: {client.accountReference}</p>
@@ -117,55 +110,74 @@ export function InvoiceStatusDocument({
                 {client.vatNumber ? <p className="sd-lines">VAT No. {client.vatNumber}</p> : null}
               </section>
 
-              {lines.length === 0 ? (
-                <p className="sd-empty">There are no invoices to show for this client.</p>
-              ) : (
+              {outstandingTotals.total > 0.004 ? (
                 <section className="sd-outstanding">
-                  <table className="sd-ob-table">
-                    <thead>
-                      <tr>
-                        <th>Invoice No.</th>
-                        <th>Invoice Date</th>
-                        <th>Due Date</th>
-                        <th className="sd-num">Total</th>
-                        <th className="sd-num">Paid / credited</th>
-                        <th className="sd-num">Outstanding</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {lines.map(({ v, left, done }) => (
-                        <tr key={v.id}>
-                          <td className="sd-nowrap">{v.number}</td>
-                          <td className="sd-nowrap">{formatDate(v.invoiceDate)}</td>
-                          <td className="sd-nowrap">{formatDate(v.dueDate)}</td>
-                          <td className="sd-num">{formatMoney(v.total)}</td>
-                          <td className="sd-num">{formatMoney(done)}</td>
-                          <td className="sd-num">{formatMoney(left)}</td>
-                          <td className="sd-nowrap">{STATUS_LABEL[v.effectiveStatus]}</td>
+                  <div className="sd-ob-grid">
+                    <div className="sd-ob-box sd-ob-total">
+                      <p className="sd-ob-label">Total Outstanding</p>
+                      <p className="sd-ob-value">{formatMoney(outstandingTotals.total)}</p>
+                    </div>
+                    <div className="sd-ob-box sd-ob-overdue">
+                      <p className="sd-ob-label">Overdue Amount</p>
+                      <p className="sd-ob-value">{formatMoney(outstandingTotals.overdue)}</p>
+                    </div>
+                    <div className="sd-ob-box sd-ob-due">
+                      <p className="sd-ob-label">Due Amount</p>
+                      <p className="sd-ob-value">{formatMoney(outstandingTotals.due)}</p>
+                    </div>
+                  </div>
+                  {outstandingInvoices.length > 0 ? (
+                    <table className="sd-ob-table">
+                      <thead>
+                        <tr>
+                          <th>Invoice Date</th>
+                          <th>Invoice No.</th>
+                          <th className="sd-num">Outstanding</th>
+                          <th>Due Date</th>
+                          <th>Status</th>
+                          <th className="sd-num">Ageing</th>
+                          <th>Description</th>
+                          <th>PO No.</th>
                         </tr>
-                      ))}
-                      <tr style={{ fontWeight: 700 }}>
-                        <td colSpan={3}>Total</td>
-                        <td className="sd-num">{formatMoney(round2(total))}</td>
-                        <td className="sd-num">{formatMoney(round2(settled))}</td>
-                        <td className="sd-num">{formatMoney(round2(outstanding))}</td>
-                        <td />
-                      </tr>
-                    </tbody>
-                  </table>
-                  <p className="sd-lines">
-                    {lines.length} invoice{lines.length === 1 ? "" : "s"} · Paid: {count.paid} ·
-                    Partially paid: {count.partial} · Unpaid: {count.unpaid}
-                  </p>
+                      </thead>
+                      <tbody>
+                        {outstandingInvoices.map((r) => (
+                          <tr key={r.id}>
+                            <td className="sd-nowrap">{formatDate(r.invoiceDate)}</td>
+                            <td className="sd-nowrap">{r.number}</td>
+                            <td className="sd-num">
+                              {formatMoney(r.effectiveOutstanding)}
+                              {r.credited > 0.004 ? (
+                                <div style={{ fontSize: "0.85em", opacity: 0.7 }}>
+                                  after {formatMoney(r.credited)} credit note deducted
+                                </div>
+                              ) : null}
+                              {r.creditApplied > 0.004 ? (
+                                <div style={{ fontSize: "0.85em", opacity: 0.7 }}>
+                                  after {formatMoney(r.creditApplied)} credit applied
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="sd-nowrap">{formatDate(r.dueDate)}</td>
+                            <td
+                              className={
+                                r.dueStatus === "overdue" ? "sd-status-overdue" : "sd-status-due"
+                              }
+                            >
+                              {DUE_STATUS_LABEL[r.dueStatus]}
+                            </td>
+                            <td className="sd-num">{r.dueStatus === "overdue" ? r.ageing : "—"}</td>
+                            <td>{r.description || "—"}</td>
+                            <td className="sd-nowrap">{r.poReference || "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : null}
                 </section>
+              ) : (
+                <p className="sd-empty">There are no outstanding invoices for this client.</p>
               )}
-
-              {contact.length > 0 ? (
-                <p className="sd-lines">
-                  If anything on this statement looks wrong, please contact {contact.join(" or ")}.
-                </p>
-              ) : null}
             </td>
           </tr>
         </tbody>

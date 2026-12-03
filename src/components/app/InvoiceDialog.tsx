@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/payroll/queries";
 import {
@@ -144,8 +144,14 @@ export function InvoiceDialog({
     }
   }, [open]);
 
+  // The form is filled once when the dialog opens (or the target invoice changes). It reads the
+  // latest ledger data through a ref so a background refetch can never reset what is being typed.
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
   useEffect(() => {
     if (!open) return;
+    const data = dataRef.current;
     if (invoice) {
       setForm({
         number: invoice.number,
@@ -276,21 +282,9 @@ export function InvoiceDialog({
       vatRate: String(data.settings.defaultVatRate),
       rate: startClient?.rate != null ? String(startClient.rate) : "",
     });
-  }, [
-    open,
-    invoice,
-    duplicateFrom,
-    additionalFor,
-    defaultClientId,
-    data,
-    data.clients,
-    data.companies,
-    data.invoices,
-    data.payments,
-    data.settings.defaultVatRate,
-    data.settings.invoicePrefix,
-    data.settings.nextInvoiceNumber,
-  ]);
+    // Intentionally keyed on ids only: see the note above the effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, invoice?.id, duplicateFrom?.id, additionalFor?.id, defaultClientId]);
 
   // Names already used as End Client for the selected client (suggestions only;
   // anything can still be typed).
@@ -467,8 +461,9 @@ export function InvoiceDialog({
       description: form.description.trim(),
       description2: form.description2.trim(),
       amountExVat: amount,
-      hours,
-      rate,
+      // 0 (not undefined) so switching away from Hours x Rate really clears them server-side.
+      hours: hours ?? 0,
+      rate: rate ?? 0,
       // 0 (not undefined) so removing the split on edit really clears it server-side.
       payrollHours:
         form.billingType === "hours" && Number(form.payrollRate) > 0
@@ -487,7 +482,9 @@ export function InvoiceDialog({
           : undefined,
       paymentTerms: form.paymentTerms,
       notes: form.notes,
-      lineItems: lineItemsPayload,
+      // On edit, an empty list (not undefined) tells the server to delete the old line items when
+      // the invoice was switched to Hours or Fixed Amount. undefined would leave them in place.
+      lineItems: lineItemsPayload ?? (invoice ? [] : undefined),
       approved: form.approved,
       originalInvoiceId: form.originalInvoiceId,
     };

@@ -921,7 +921,8 @@ function StatementsPageContent() {
           settings={settings}
           client={client}
           endClientLabel={endClientLabel || undefined}
-          invoices={scopedViewsWithCredit}
+          outstandingInvoices={filteredOutstandingInvoices}
+          outstandingTotals={outstandingTotals}
           statementDate={statementDate}
           safari={safariPrint}
         />
