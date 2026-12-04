@@ -756,6 +756,7 @@ function PayrollPageContent() {
           },
         ],
         canSeeDetails,
+        showDwp,
       );
     } catch (e) {
       toast.error(errorMessage(e, "Export failed."));

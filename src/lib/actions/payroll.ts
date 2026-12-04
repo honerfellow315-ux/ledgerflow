@@ -1208,9 +1208,11 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         line: "none",
         fills: 0,
         unitsHours: 0,
+        dwpHours: 0,
         bankHolidayHours: 0,
         totalHours: 0,
         rate: 0,
+        dwpRate: 0,
         amount: 0,
       });
 
@@ -1374,9 +1376,11 @@ export const importPayrollSheet = createServerFn({ method: "POST" })
         line: action,
         fills: fillKeys.length,
         unitsHours: units,
+        dwpHours,
         bankHolidayHours: bh,
         totalHours,
         rate,
+        dwpRate,
         amount,
       });
 

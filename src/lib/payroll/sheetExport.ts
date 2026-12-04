@@ -4,6 +4,7 @@
  * BANKING / CONTRACT STATUS / SIA), live formulas (Total Hours, Amount, Age) with cached
  * values, and the same dropdown lists as the original workbook. One tab per month.
  */
+import type { CellValue } from "exceljs";
 import { formatMonthLabel } from "./calc";
 import { lineTotals, sumLines } from "./sheetCalc";
 import {
@@ -23,50 +24,167 @@ export interface ExportMonth {
   rows: { line: PayrollLine; staff: PayrollSheetStaff }[];
 }
 
-const HEAD = [
-  "Employee Name",
-  "Units (Hours)",
-  "Bank Holiday Hours",
-  "Holiday Entitlement",
-  "Total Hours",
-  "Comment",
-  "Rate",
-  "Amount",
-  "DOB",
-  "Age",
-  "Gender",
-  "RTW Share Code",
-  "Share code Expiry",
-  "NI Number",
-  "Address",
-  "Town",
-  "Post Code",
-  "Uniform cost",
-  "Account Holder Name",
-  "Account Number",
-  "Sort Code",
-  "Employment Start Date",
-  "End Date",
-  "Status",
-  "Email",
-  "Immigration Status",
-  "Hours of Work Allowed",
-  "Sia Number",
-  "Role",
-  "Services Type",
-  "Notes",
-  "DWP Hours",
-  "DWP Rate",
-] as const;
+type ColKey =
+  | "name"
+  | "units"
+  | "dwpHours"
+  | "bh"
+  | "entitlement"
+  | "total"
+  | "comment"
+  | "rate"
+  | "dwpRate"
+  | "amount"
+  | "dob"
+  | "age"
+  | "gender"
+  | "rtw"
+  | "rtwExpiry"
+  | "ni"
+  | "address"
+  | "town"
+  | "postCode"
+  | "uniform"
+  | "accHolder"
+  | "accNumber"
+  | "sortCode"
+  | "start"
+  | "end"
+  | "status"
+  | "email"
+  | "immigration"
+  | "hoursAllowed"
+  | "sia"
+  | "role"
+  | "service"
+  | "notes";
 
-const GROUPS: { label: string; from: number; to: number }[] = [
-  { label: "EMPLOYMENT", from: 2, to: 8 },
-  { label: "PERSONAL", from: 9, to: 18 },
-  { label: "BANKING", from: 19, to: 21 },
-  { label: "CONTRACT STATUS", from: 22, to: 27 },
-  { label: "SIA", from: 28, to: 30 },
-  { label: "DWP SITE", from: 32, to: 33 },
+const LABELS: Record<ColKey, string> = {
+  name: "Employee Name",
+  units: "Units (Hours)",
+  dwpHours: "DWP Hours",
+  bh: "Bank Holiday Hours",
+  entitlement: "Holiday Entitlement",
+  total: "Total Hours",
+  comment: "Comment",
+  rate: "Rate",
+  dwpRate: "DWP Rate",
+  amount: "Amount",
+  dob: "DOB",
+  age: "Age",
+  gender: "Gender",
+  rtw: "RTW Share Code",
+  rtwExpiry: "Share code Expiry",
+  ni: "NI Number",
+  address: "Address",
+  town: "Town",
+  postCode: "Post Code",
+  uniform: "Uniform cost",
+  accHolder: "Account Holder Name",
+  accNumber: "Account Number",
+  sortCode: "Sort Code",
+  start: "Employment Start Date",
+  end: "End Date",
+  status: "Status",
+  email: "Email",
+  immigration: "Immigration Status",
+  hoursAllowed: "Hours of Work Allowed",
+  sia: "Sia Number",
+  role: "Role",
+  service: "Services Type",
+  notes: "Notes",
+};
+
+const WIDTHS: Record<ColKey, number> = {
+  name: 30,
+  units: 11,
+  dwpHours: 11,
+  bh: 12,
+  entitlement: 12,
+  total: 11,
+  comment: 20,
+  rate: 10,
+  dwpRate: 11,
+  amount: 12,
+  dob: 12,
+  age: 6,
+  gender: 9,
+  rtw: 16,
+  rtwExpiry: 14,
+  ni: 15,
+  address: 30,
+  town: 14,
+  postCode: 11,
+  uniform: 9,
+  accHolder: 22,
+  accNumber: 14,
+  sortCode: 10,
+  start: 14,
+  end: 12,
+  status: 11,
+  email: 28,
+  immigration: 24,
+  hoursAllowed: 18,
+  sia: 18,
+  role: 15,
+  service: 18,
+  notes: 32,
+};
+
+/**
+ * Column order of the sheet. The DWP site columns are only present when DWP is on for the
+ * company (or the sheet already holds DWP figures), and then sit right next to the hours and the
+ * rate, exactly like on screen. Without DWP the layout is the original "All Payroll Format".
+ */
+function columnsFor(withDwp: boolean): ColKey[] {
+  const cols: ColKey[] = ["name", "units"];
+  if (withDwp) cols.push("dwpHours");
+  cols.push("bh", "entitlement", "total", "comment", "rate");
+  if (withDwp) cols.push("dwpRate");
+  cols.push(
+    "amount",
+    "dob",
+    "age",
+    "gender",
+    "rtw",
+    "rtwExpiry",
+    "ni",
+    "address",
+    "town",
+    "postCode",
+    "uniform",
+    "accHolder",
+    "accNumber",
+    "sortCode",
+    "start",
+    "end",
+    "status",
+    "email",
+    "immigration",
+    "hoursAllowed",
+    "sia",
+    "role",
+    "service",
+    "notes",
+  );
+  return cols;
+}
+
+const GROUP_RANGES: { label: string; from: ColKey; to: ColKey }[] = [
+  { label: "EMPLOYMENT", from: "units", to: "amount" },
+  { label: "PERSONAL", from: "dob", to: "uniform" },
+  { label: "BANKING", from: "accHolder", to: "sortCode" },
+  { label: "CONTRACT STATUS", from: "start", to: "hoursAllowed" },
+  { label: "SIA", from: "sia", to: "service" },
 ];
+
+/** Spreadsheet column letters for a 1-based index (1 = A, 27 = AA). */
+const letter = (n: number): string => {
+  let out = "";
+  for (let x = n; x > 0; x = Math.floor((x - 1) / 26))
+    out = String.fromCharCode(65 + ((x - 1) % 26)) + out;
+  return out;
+};
 
 const FIRST = 9;
 const list = (xs: readonly string[]) => `"${xs.join(",")}"`;
@@ -92,10 +210,19 @@ export async function buildPayrollWorkbook(
   companyName: string,
   months: readonly ExportMonth[],
   withStaffDetails: boolean,
+  withDwp = false,
 ) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   const used = new Set<string>();
+
+  // a sheet that already holds DWP figures always gets the DWP columns, so nothing is lost
+  const dwpOn =
+    withDwp ||
+    months.some((m) => m.rows.some((r) => (r.line.dwpHours ?? 0) > 0 || (r.line.dwpRate ?? 0) > 0));
+  const cols = columnsFor(dwpOn);
+  const idx = (k: ColKey): number => cols.indexOf(k) + 1;
+  const L = (k: ColKey): string => letter(idx(k));
 
   for (const m of months) {
     const ws = wb.addWorksheet(tabName(formatMonthLabel(m.month), used), {
@@ -109,16 +236,23 @@ export async function buildPayrollWorkbook(
     ws.mergeCells("A1:A2");
     ws.getCell("A1").value = "Total Working hours";
     ws.mergeCells("B1:B2");
-    ws.getCell("B1").value = { formula: `SUM(E${FIRST}:E${last})`, result: totals.totalHours };
+    ws.getCell("B1").value = {
+      formula: `SUM(${L("total")}${FIRST}:${L("total")}${last})`,
+      result: totals.totalHours,
+    };
     ws.mergeCells("A3:A4");
     ws.getCell("A3").value = "Total Amount";
     ws.mergeCells("B3:B4");
-    ws.getCell("B3").value = { formula: `SUM(H${FIRST}:H${last})`, result: totals.amount };
+    ws.getCell("B3").value = {
+      formula: `SUM(${L("amount")}${FIRST}:${L("amount")}${last})`,
+      result: totals.amount,
+    };
     ws.getCell("B3").numFmt = "£#,##0.00";
-    ws.mergeCells("H2:J4");
-    ws.getCell("H2").value = `${companyName} PAY ROLL`;
-    ws.getCell("H2").font = { bold: true, size: 16 };
-    ws.getCell("H2").alignment = { horizontal: "center", vertical: "middle" };
+    const titleFrom = `${L("amount")}2`;
+    ws.mergeCells(`${titleFrom}:${letter(idx("amount") + 2)}4`);
+    ws.getCell(titleFrom).value = `${companyName} PAY ROLL`;
+    ws.getCell(titleFrom).font = { bold: true, size: 16 };
+    ws.getCell(titleFrom).alignment = { horizontal: "center", vertical: "middle" };
     for (const a of ["A1", "A3"]) ws.getCell(a).font = { bold: true };
     for (const a of ["A1", "B1", "A3", "B3"])
       ws.getCell(a).alignment = {
@@ -127,9 +261,9 @@ export async function buildPayrollWorkbook(
       };
 
     // group headers (row 7)
-    for (const g of GROUPS) {
-      ws.mergeCells(7, g.from, 7, g.to);
-      const c = ws.getCell(7, g.from);
+    for (const g of GROUP_RANGES) {
+      ws.mergeCells(7, idx(g.from), 7, idx(g.to));
+      const c = ws.getCell(7, idx(g.from));
       c.value = g.label;
       c.font = { bold: true, color: { argb: "FFFFFFFF" } };
       c.alignment = { horizontal: "center" };
@@ -137,9 +271,9 @@ export async function buildPayrollWorkbook(
     }
     // column headers (row 8)
     const head = ws.getRow(8);
-    HEAD.forEach((h, i) => {
+    cols.forEach((k, i) => {
       const c = head.getCell(i + 1);
-      c.value = h;
+      c.value = LABELS[k];
       c.font = { bold: true };
       c.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
       c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8EEF6" } };
@@ -154,117 +288,103 @@ export async function buildPayrollWorkbook(
       const dob = d ? isoToDate(staff.dob) : null;
       const age = d ? ageFromDob(staff.dob) : "";
       const row = ws.getRow(r);
-      row.getCell(1).value = staff.name;
-      row.getCell(2).value = line.unitsHours;
-      row.getCell(3).value = line.bankHolidayHours;
-      row.getCell(4).value = line.holidayEntitlement || null;
-      // DWP hours / DWP rate sit at the far right (AF / AG) so the original layout does not move
-      row.getCell(5).value = { formula: `C${r}+B${r}+AF${r}`, result: t.totalHours };
-      row.getCell(6).value = line.comment || null;
-      row.getCell(7).value = line.rate;
+      const set = (k: ColKey, v: CellValue) => {
+        row.getCell(idx(k)).value = v;
+      };
+      const cell = (k: ColKey) => row.getCell(idx(k));
+      const at = (k: ColKey) => `${L(k)}${r}`;
+
+      set("name", staff.name);
+      set("units", line.unitsHours);
+      set("bh", line.bankHolidayHours);
+      set("entitlement", line.holidayEntitlement || null);
+      if (dwpOn) {
+        set("dwpHours", line.dwpHours ?? 0);
+        set("dwpRate", line.dwpRate ?? 0);
+        cell("dwpHours").numFmt = "0.00";
+        cell("dwpRate").numFmt = "£#,##0.00";
+      }
+      const hoursParts = [at("bh"), at("units"), ...(dwpOn ? [at("dwpHours")] : [])];
+      set("total", { formula: hoursParts.join("+"), result: t.totalHours });
+      set("comment", line.comment || null);
+      set("rate", line.rate);
       // normal line: live formula. Fixed pay / paid holiday: the real figure (the formula would not match)
-      row.getCell(8).value =
+      const amountFormula = `${at("rate")}*(${at("units")}+${at("bh")})${
+        dwpOn ? `+${at("dwpRate")}*${at("dwpHours")}` : ""
+      }+${at("uniform")}`;
+      set(
+        "amount",
         line.fixedAmount != null || line.holidayRate != null
           ? t.amount
-          : { formula: `G${r}*(B${r}+C${r})+AG${r}*AF${r}+R${r}`, result: t.amount };
-      row.getCell(32).value = line.dwpHours ?? 0;
-      row.getCell(33).value = line.dwpRate ?? 0;
-      row.getCell(32).numFmt = "0.00";
-      row.getCell(33).numFmt = "£#,##0.00";
-      row.getCell(18).value = line.uniformCost ?? 0;
-      row.getCell(18).numFmt = "0.00";
-      row.getCell(9).value = dob;
-      row.getCell(10).value = dob
-        ? { formula: `IF(I${r}="","",DATEDIF(I${r},TODAY(),"Y"))`, result: age === "" ? "" : age }
-        : null;
-      row.getCell(11).value = staff.gender ?? null;
+          : { formula: amountFormula, result: t.amount },
+      );
+      set("uniform", line.uniformCost ?? 0);
+      cell("uniform").numFmt = "0.00";
+      set("dob", dob);
+      set(
+        "age",
+        dob
+          ? {
+              formula: `IF(${at("dob")}="","",DATEDIF(${at("dob")},TODAY(),"Y"))`,
+              result: age === "" ? "" : age,
+            }
+          : null,
+      );
+      set("gender", staff.gender ?? null);
       if (d) {
-        row.getCell(12).value = staff.rtwShareCode ?? null;
-        row.getCell(13).value = isoToDate(staff.shareCodeExpiry);
-        row.getCell(14).value = staff.ni || null;
-        row.getCell(15).value = staff.address ?? null;
-        row.getCell(16).value = staff.town ?? null;
-        row.getCell(17).value = staff.postCode ?? null;
+        set("rtw", staff.rtwShareCode ?? null);
+        set("rtwExpiry", isoToDate(staff.shareCodeExpiry));
+        set("ni", staff.ni || null);
+        set("address", staff.address ?? null);
+        set("town", staff.town ?? null);
+        set("postCode", staff.postCode ?? null);
 
-        row.getCell(19).value = staff.accountHolderName ?? null;
+        set("accHolder", staff.accountHolderName ?? null);
         // kept as text so leading zeros in account numbers / sort codes survive
-        row.getCell(20).value = staff.accountNumber ?? null;
-        row.getCell(21).value = staff.sortCode ?? null;
-        row.getCell(22).value = isoToDate(staff.employmentStartDate);
-        row.getCell(23).value = isoToDate(staff.employmentEndDate);
-        row.getCell(25).value = staff.email ?? null;
-        row.getCell(26).value = staff.immigrationStatus ?? null;
-        row.getCell(28).value = staff.siaNumber ?? null;
-        row.getCell(31).value = staff.notes || null;
-        row.getCell(31).alignment = { wrapText: true, vertical: "top" };
+        set("accNumber", staff.accountNumber ?? null);
+        set("sortCode", staff.sortCode ?? null);
+        set("start", isoToDate(staff.employmentStartDate));
+        set("end", isoToDate(staff.employmentEndDate));
+        set("email", staff.email ?? null);
+        set("immigration", staff.immigrationStatus ?? null);
+        set("sia", staff.siaNumber ?? null);
+        set("notes", staff.notes || null);
+        cell("notes").alignment = { wrapText: true, vertical: "top" };
       }
-      row.getCell(24).value = staff.contractStatus ?? null;
-      row.getCell(27).value = staff.hoursAllowed ?? null;
-      row.getCell(29).value = staff.role ?? null;
-      row.getCell(30).value = staff.serviceType ?? null;
+      set("status", staff.contractStatus ?? null);
+      set("hoursAllowed", staff.hoursAllowed ?? null);
+      set("role", staff.role ?? null);
+      set("service", staff.serviceType ?? null);
 
-      for (const c of [2, 3, 4, 5]) row.getCell(c).numFmt = "0.00";
-      row.getCell(7).numFmt = "£#,##0.00";
-      row.getCell(8).numFmt = "£#,##0.00";
-      for (const c of [9, 13, 22, 23]) row.getCell(c).numFmt = "dd/mm/yyyy";
-      for (const c of [20, 21]) row.getCell(c).numFmt = "@";
+      for (const k of ["units", "bh", "entitlement", "total"] as const) cell(k).numFmt = "0.00";
+      cell("rate").numFmt = "£#,##0.00";
+      cell("amount").numFmt = "£#,##0.00";
+      for (const k of ["dob", "rtwExpiry", "start", "end"] as const) cell(k).numFmt = "dd/mm/yyyy";
+      for (const k of ["accNumber", "sortCode"] as const) cell(k).numFmt = "@";
     });
 
     // dropdowns, same lists as the original workbook
-    const dv = (col: string, formula: string) => {
+    const dv = (k: ColKey, formula: string) => {
       for (let r = FIRST; r <= Math.max(last, FIRST + 200); r++) {
-        ws.getCell(`${col}${r}`).dataValidation = {
+        ws.getCell(`${L(k)}${r}`).dataValidation = {
           type: "list",
           allowBlank: true,
           formulae: [formula],
         };
       }
     };
-    dv("F", list(COMMENT_OPTIONS));
-    dv("K", list(GENDER_OPTIONS));
-    dv("X", list(CONTRACT_STATUSES));
-    dv("Z", list(IMMIGRATION_OPTIONS));
-    dv("AA", list(HOURS_ALLOWED_OPTIONS));
-    dv("AC", list(ROLE_OPTIONS));
-    dv("AD", list(SERVICE_OPTIONS));
+    dv("comment", list(COMMENT_OPTIONS));
+    dv("gender", list(GENDER_OPTIONS));
+    dv("status", list(CONTRACT_STATUSES));
+    dv("immigration", list(IMMIGRATION_OPTIONS));
+    dv("hoursAllowed", list(HOURS_ALLOWED_OPTIONS));
+    dv("role", list(ROLE_OPTIONS));
+    dv("service", list(SERVICE_OPTIONS));
 
-    const widths: Record<number, number> = {
-      1: 30,
-      2: 11,
-      3: 12,
-      4: 12,
-      5: 11,
-      6: 20,
-      7: 10,
-      8: 12,
-      9: 12,
-      10: 6,
-      11: 9,
-      12: 16,
-      13: 14,
-      14: 15,
-      15: 30,
-      16: 14,
-      17: 11,
-      18: 9,
-      19: 22,
-      20: 14,
-      21: 10,
-      22: 14,
-      23: 12,
-      24: 11,
-      25: 28,
-      26: 24,
-      27: 18,
-      28: 18,
-      29: 15,
-      30: 18,
-      31: 32,
-      32: 11,
-      33: 11,
-    };
-    for (const [c, w] of Object.entries(widths)) ws.getColumn(Number(c)).width = w;
-    ws.autoFilter = { from: { row: 8, column: 1 }, to: { row: 8, column: HEAD.length } };
+    cols.forEach((k, i) => {
+      ws.getColumn(i + 1).width = WIDTHS[k];
+    });
+    ws.autoFilter = { from: { row: 8, column: 1 }, to: { row: 8, column: cols.length } };
   }
 
   return wb;
@@ -274,8 +394,9 @@ export async function exportPayrollWorkbook(
   companyName: string,
   months: readonly ExportMonth[],
   withStaffDetails: boolean,
+  withDwp = false,
 ): Promise<void> {
-  const wb = await buildPayrollWorkbook(companyName, months, withStaffDetails);
+  const wb = await buildPayrollWorkbook(companyName, months, withStaffDetails, withDwp);
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

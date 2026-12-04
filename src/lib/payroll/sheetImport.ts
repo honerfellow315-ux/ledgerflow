@@ -90,9 +90,12 @@ export interface PayrollImportRowResult {
   /** Detail fields on the staff record that get filled (counted, never shown). */
   fills: number;
   unitsHours: number;
+  /** DWP site hours / rate that this line will hold after the import. */
+  dwpHours: number;
   bankHolidayHours: number;
   totalHours: number;
   rate: number;
+  dwpRate: number;
   amount: number;
 }
 

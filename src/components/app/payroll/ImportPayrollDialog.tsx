@@ -246,6 +246,8 @@ export function ImportPayrollDialog({
     ? preview.added + preview.updated + preview.created + preview.filledStaff
     : 0;
   const invalidList = parse ? Object.entries(parse.invalid) : [];
+  // DWP columns appear in the preview only when the file brings DWP hours or a DWP rate
+  const previewHasDwp = (preview?.rows ?? []).some((r) => r.dwpHours > 0 || r.dwpRate > 0);
 
   return (
     <Dialog open={open} onOpenChange={(v) => !importing && onOpenChange(v)}>
@@ -257,9 +259,9 @@ export function ImportPayrollDialog({
           <DialogDescription>
             Choose your All Payroll Format file — or a details-only file (Employee Name, NI Number,
             address, post code, account holder name ...): people already on this sheet are found by
-            NI number and their details are filled in. For the full format: hours, bank holiday hours, comment and rate go onto
-            this sheet; Total Hours and Amount are worked out again by the app. You see a preview
-            first — nothing is saved until you press Import.
+            NI number and their details are filled in. For the full format: hours, bank holiday
+            hours, comment and rate go onto this sheet; Total Hours and Amount are worked out again
+            by the app. You see a preview first — nothing is saved until you press Import.
           </DialogDescription>
         </DialogHeader>
 
@@ -330,8 +332,9 @@ export function ImportPayrollDialog({
               {detailsOnly ? (
                 <div className="space-y-2 rounded-md border border-border p-3">
                   <p className="text-[12px] text-muted-foreground">
-                    Details file: people are matched by NI number (then by a unique name). Only people
-                    already on this sheet are filled; hours, rates and amounts are not touched.
+                    Details file: people are matched by NI number (then by a unique name). Only
+                    people already on this sheet are filled; hours, rates and amounts are not
+                    touched.
                   </p>
                   <div className="flex items-center gap-2">
                     <Checkbox
@@ -348,43 +351,43 @@ export function ImportPayrollDialog({
                   </div>
                 </div>
               ) : (
-              <div className="space-y-2 rounded-md border border-border p-3">
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="imp-update"
-                    checked={updateExisting}
-                    onCheckedChange={(v) => setUpdateExisting(v === true)}
-                  />
-                  <Label htmlFor="imp-update" className="text-[12px]">
-                    Update people who are already on this sheet (only the values the file has)
-                  </Label>
+                <div className="space-y-2 rounded-md border border-border p-3">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="imp-update"
+                      checked={updateExisting}
+                      onCheckedChange={(v) => setUpdateExisting(v === true)}
+                    />
+                    <Label htmlFor="imp-update" className="text-[12px]">
+                      Update people who are already on this sheet (only the values the file has)
+                    </Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="imp-create"
+                      checked={createMissing && canCreateStaff}
+                      disabled={!canCreateStaff}
+                      onCheckedChange={(v) => setCreateMissing(v === true)}
+                    />
+                    <Label htmlFor="imp-create" className="text-[12px]">
+                      Create staff records for people not found yet
+                      {!canCreateStaff ? " (needs Staff › Create permission)" : ""}
+                    </Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="imp-fill"
+                      checked={fillDetails && canEditStaff}
+                      disabled={!canEditStaff}
+                      onCheckedChange={(v) => setFillDetails(v === true)}
+                    />
+                    <Label htmlFor="imp-fill" className="text-[12px]">
+                      Fill empty personal / banking / contract fields of existing staff (never
+                      overwrites)
+                      {!canEditStaff ? " (needs Staff › Edit permission)" : ""}
+                    </Label>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="imp-create"
-                    checked={createMissing && canCreateStaff}
-                    disabled={!canCreateStaff}
-                    onCheckedChange={(v) => setCreateMissing(v === true)}
-                  />
-                  <Label htmlFor="imp-create" className="text-[12px]">
-                    Create staff records for people not found yet
-                    {!canCreateStaff ? " (needs Staff › Create permission)" : ""}
-                  </Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="imp-fill"
-                    checked={fillDetails && canEditStaff}
-                    disabled={!canEditStaff}
-                    onCheckedChange={(v) => setFillDetails(v === true)}
-                  />
-                  <Label htmlFor="imp-fill" className="text-[12px]">
-                    Fill empty personal / banking / contract fields of existing staff (never
-                    overwrites)
-                    {!canEditStaff ? " (needs Staff › Edit permission)" : ""}
-                  </Label>
-                </div>
-              </div>
               )}
             </>
           ) : null}
@@ -452,7 +455,9 @@ export function ImportPayrollDialog({
                         <tr key={`${r.name}-${i}`} className="h-8 border-t border-border">
                           <td className="px-2">{r.name}</td>
                           <td className="px-2">{MATCH_LABEL[r.match]}</td>
-                          <td className="px-2 text-right">{r.match === "matched" ? r.fills : "—"}</td>
+                          <td className="px-2 text-right">
+                            {r.match === "matched" ? r.fills : "—"}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -464,16 +469,28 @@ export function ImportPayrollDialog({
                   detailsOnly ? "hidden" : "max-h-64 overflow-auto rounded-md border border-border"
                 }
               >
-                <table className="w-full min-w-[560px] border-collapse text-[12px]">
+                <table
+                  className={`w-full ${previewHasDwp ? "min-w-[720px]" : "min-w-[560px]"} border-collapse text-[12px]`}
+                >
                   <thead className="sticky top-0 bg-surface-muted text-left">
                     <tr className="h-8">
                       <th className="px-2 font-medium">Name</th>
                       <th className="px-2 font-medium">Staff</th>
                       <th className="px-2 font-medium">Sheet line</th>
-                      <th className="px-2 text-right font-medium">Units</th>
+                      <th className="px-2 text-right font-medium">
+                        {previewHasDwp ? "Other site hrs" : "Units"}
+                      </th>
+                      {previewHasDwp ? (
+                        <th className="px-2 text-right font-medium">DWP hrs</th>
+                      ) : null}
                       <th className="px-2 text-right font-medium">Bank hol.</th>
                       <th className="px-2 text-right font-medium">Total</th>
-                      <th className="px-2 text-right font-medium">Rate</th>
+                      <th className="px-2 text-right font-medium">
+                        {previewHasDwp ? "Other site rate" : "Rate"}
+                      </th>
+                      {previewHasDwp ? (
+                        <th className="px-2 text-right font-medium">DWP rate</th>
+                      ) : null}
                       <th className="px-2 text-right font-medium">Amount</th>
                     </tr>
                   </thead>
@@ -486,6 +503,11 @@ export function ImportPayrollDialog({
                         <td className="px-2 text-right">
                           {r.line === "none" ? "—" : num(r.unitsHours)}
                         </td>
+                        {previewHasDwp ? (
+                          <td className="px-2 text-right">
+                            {r.line === "none" ? "—" : num(r.dwpHours)}
+                          </td>
+                        ) : null}
                         <td className="px-2 text-right">
                           {r.line === "none" ? "—" : num(r.bankHolidayHours)}
                         </td>
@@ -493,6 +515,11 @@ export function ImportPayrollDialog({
                           {r.line === "none" ? "—" : num(r.totalHours)}
                         </td>
                         <td className="px-2 text-right">{r.line === "none" ? "—" : num(r.rate)}</td>
+                        {previewHasDwp ? (
+                          <td className="px-2 text-right">
+                            {r.line === "none" ? "—" : num(r.dwpRate)}
+                          </td>
+                        ) : null}
                         <td className="px-2 text-right">
                           {r.line === "none" ? "—" : formatMoney(r.amount)}
                         </td>
