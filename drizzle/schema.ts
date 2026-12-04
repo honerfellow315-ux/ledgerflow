@@ -903,3 +903,24 @@ export const followUpState = pgTable("follow_up_state", {
   promisedDate: text("promised_date"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Site Sheet module: one flat sheet (not month-based) — see schema/site-sheet-migration.sql.
+export const siteSheetRows = pgTable(
+  "site_sheet_rows",
+  {
+    id: text("id").primaryKey(),
+    position: integer("position").notNull().default(0),
+    siteName: text("site_name").notNull().default(""),
+    hours: numeric("hours", { precision: 10, scale: 2, mode: "number" }),
+    rate: numeric("rate", { precision: 10, scale: 2, mode: "number" }),
+    amountExVat: money("amount_ex_vat").notNull().default(0),
+    vatAmount: money("vat_amount").notNull().default(0),
+    amountIncVat: money("amount_inc_vat").notNull().default(0),
+    invoiceNumber: text("invoice_number").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("site_sheet_rows_position_idx").on(t.position),
+    index("site_sheet_rows_invoice_idx").on(t.invoiceNumber),
+  ],
+);

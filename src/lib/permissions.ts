@@ -38,6 +38,7 @@ export const MODULES = [
   "settings",
   "tasks",
   "followUps",
+  "siteSheet",
 ] as const;
 
 export type Module = (typeof MODULES)[number];
@@ -79,6 +80,8 @@ export const MODULE_ACTIONS: Record<Module, readonly Action[]> = {
   tasks: ["view", "create"],
   // overdue follow-ups: view the overdue list (also needs Invoices view); create = log a chase
   followUps: ["view", "create"],
+  // Site Sheet: one flat sheet of site-wise hours/rate/VAT rows; create = add rows + Excel import
+  siteSheet: ["view", "create", "edit", "delete"],
 };
 
 export const MODULE_LABELS: Record<Module, string> = {
@@ -100,6 +103,7 @@ export const MODULE_LABELS: Record<Module, string> = {
   settings: "Settings",
   tasks: "Tasks (own tasks only)",
   followUps: "Overdue Follow-ups",
+  siteSheet: "Site Sheet",
 };
 
 export const ACTION_LABELS: Record<Action, string> = {

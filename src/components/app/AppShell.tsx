@@ -61,6 +61,7 @@ type NavPath =
   | "/invoices"
   | "/payments"
   | "/expenses"
+  | "/site-sheet"
   | "/hours"
   | "/subcontracting"
   | "/salary"
@@ -130,6 +131,7 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
       { to: "/bank-match", label: "Bank Match", icon: Landmark, module: "payments" },
       { to: "/follow-ups", label: "Follow-ups", icon: BellRing, module: "followUps" },
       { to: "/expenses", label: "Expenses", icon: ReceiptText, module: "expenses" },
+      { to: "/site-sheet", label: "Site Sheet", icon: FileSpreadsheet, module: "siteSheet" },
       { to: "/tasks", label: "Tasks", icon: ListTodo, module: "tasks" },
     ],
   },

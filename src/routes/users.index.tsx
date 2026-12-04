@@ -96,6 +96,7 @@ const MODULE_ICONS: Record<Module, typeof LayoutDashboard> = {
   settings: SettingsIcon,
   tasks: ClipboardList,
   followUps: ClipboardList,
+  siteSheet: FileSpreadsheet,
 };
 
 function UsersPage() {

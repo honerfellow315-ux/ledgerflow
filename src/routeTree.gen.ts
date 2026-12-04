@@ -29,6 +29,7 @@ import { Route as RecycleBinIndexRouteImport } from './routes/recycle-bin.index'
 import { Route as ReportsIndexRouteImport } from './routes/reports.index'
 import { Route as SalaryIndexRouteImport } from './routes/salary.index'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
+import { Route as SiteSheetIndexRouteImport } from './routes/site-sheet.index'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StatementsIndexRouteImport } from './routes/statements.index'
 import { Route as SubcontractingIndexRouteImport } from './routes/subcontracting.index'
@@ -136,6 +137,11 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
   path: '/settings/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SiteSheetIndexRoute = SiteSheetIndexRouteImport.update({
+  id: '/site-sheet/',
+  path: '/site-sheet/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StaffIndexRoute = StaffIndexRouteImport.update({
   id: '/staff/',
   path: '/staff/',
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/reports/': typeof ReportsIndexRoute
   '/salary/': typeof SalaryIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/site-sheet/': typeof SiteSheetIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/statements/': typeof StatementsIndexRoute
   '/subcontracting/': typeof SubcontractingIndexRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/reports': typeof ReportsIndexRoute
   '/salary': typeof SalaryIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/site-sheet': typeof SiteSheetIndexRoute
   '/staff': typeof StaffIndexRoute
   '/statements': typeof StatementsIndexRoute
   '/subcontracting': typeof SubcontractingIndexRoute
@@ -245,6 +253,7 @@ export interface FileRoutesById {
   '/reports/': typeof ReportsIndexRoute
   '/salary/': typeof SalaryIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/site-sheet/': typeof SiteSheetIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/statements/': typeof StatementsIndexRoute
   '/subcontracting/': typeof SubcontractingIndexRoute
@@ -275,6 +284,7 @@ export interface FileRouteTypes {
     | '/reports/'
     | '/salary/'
     | '/settings/'
+    | '/site-sheet/'
     | '/staff/'
     | '/statements/'
     | '/subcontracting/'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/salary'
     | '/settings'
+    | '/site-sheet'
     | '/staff'
     | '/statements'
     | '/subcontracting'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/reports/'
     | '/salary/'
     | '/settings/'
+    | '/site-sheet/'
     | '/staff/'
     | '/statements/'
     | '/subcontracting/'
@@ -360,6 +372,7 @@ export interface RootRouteChildren {
   ReportsIndexRoute: typeof ReportsIndexRoute
   SalaryIndexRoute: typeof SalaryIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  SiteSheetIndexRoute: typeof SiteSheetIndexRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StatementsIndexRoute: typeof StatementsIndexRoute
   SubcontractingIndexRoute: typeof SubcontractingIndexRoute
@@ -510,6 +523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/site-sheet/': {
+      id: '/site-sheet/'
+      path: '/site-sheet'
+      fullPath: '/site-sheet/'
+      preLoaderRoute: typeof SiteSheetIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/staff/': {
       id: '/staff/'
       path: '/staff'
@@ -576,6 +596,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsIndexRoute: ReportsIndexRoute,
   SalaryIndexRoute: SalaryIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  SiteSheetIndexRoute: SiteSheetIndexRoute,
   StaffIndexRoute: StaffIndexRoute,
   StatementsIndexRoute: StatementsIndexRoute,
   SubcontractingIndexRoute: SubcontractingIndexRoute,

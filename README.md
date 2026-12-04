@@ -71,6 +71,7 @@ to run again). Run migrations first, then deploy the code that needs them.
 4. `security-hardening-migration.sql` (case-insensitive usernames; skipped with a notice if two
    usernames differ only by case)
 5. `timesheet-multi-sheet-migration.sql` (several sheets per person per month, "accept with a note")
+6. `payroll-dwp-site-migration.sql` (DWP site hours/rate on payroll lines), `site-sheet-migration.sql` (Site Sheet table)
 
 ## Tests
 

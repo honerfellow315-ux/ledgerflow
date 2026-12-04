@@ -605,6 +605,28 @@ function PayrollPageContent() {
   const [confirm, setConfirm] = useState<null | "close" | "delete" | "reopen" | "push">(null);
   const [removeLine, setRemoveLine] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
+  // DWP site columns are OFF by default; switched on per company (remembered in this browser)
+  const [dwpCompanies, setDwpCompanies] = useState<string[]>(() => {
+    try {
+      if (typeof window === "undefined") return [];
+      const raw = window.localStorage.getItem("payroll.dwpCompanies");
+      const arr: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  function toggleDwp(id: string) {
+    setDwpCompanies((cur) => {
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      try {
+        window.localStorage.setItem("payroll.dwpCompanies", JSON.stringify(next));
+      } catch {
+        /* storage unavailable: choice just lasts for this visit */
+      }
+      return next;
+    });
+  }
 
   const rows: Row[] = useMemo(() => {
     if (!data) return [];
@@ -666,6 +688,11 @@ function PayrollPageContent() {
   })).filter((g) => g.cols.length > 0 && shown[g.id]);
 
   const company = data?.company ?? companies.find((c) => c.id === companyId);
+  // A sheet that already holds DWP hours/rate always shows the columns, so nothing is hidden
+  const sheetHasDwp = (data?.lines ?? []).some(
+    (l) => (l.dwpHours ?? 0) > 0 || (l.dwpRate ?? 0) > 0,
+  );
+  const showDwp = sheetHasDwp || (companyId !== null && dwpCompanies.includes(companyId));
   const statusRow = rows.find((r) => r.staff.id === statusFor) ?? null;
   const editStaff = data?.staff.find((s) => s.id === editStaffId) ?? null;
 
@@ -926,7 +953,11 @@ function PayrollPageContent() {
             <SummaryCard
               label="Total working hours"
               value={hrs(allTotals.totalHours)}
-              sublabel={`${hrs(allTotals.unitsHours)} other site + ${hrs(allTotals.dwpHours)} DWP + ${hrs(allTotals.bankHolidayHours)} bank holiday`}
+              sublabel={
+                showDwp
+                  ? `${hrs(allTotals.unitsHours)} other site + ${hrs(allTotals.dwpHours)} DWP + ${hrs(allTotals.bankHolidayHours)} bank holiday`
+                  : `${hrs(allTotals.unitsHours)} worked + ${hrs(allTotals.bankHolidayHours)} bank holiday`
+              }
               icon={FileSpreadsheet}
             />
             <SummaryCard
@@ -1019,6 +1050,26 @@ function PayrollPageContent() {
                     {g.label}
                   </button>
                 ))}
+                {companyId ? (
+                  <button
+                    type="button"
+                    disabled={sheetHasDwp}
+                    title={
+                      sheetHasDwp
+                        ? "This sheet already has DWP hours or rates, so the columns stay on"
+                        : "Add DWP site hours and rate columns to this company's sheet"
+                    }
+                    onClick={() => toggleDwp(companyId)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
+                      showDwp
+                        ? "border-primary/30 bg-info-soft text-primary"
+                        : "border-border text-muted-foreground hover:bg-accent",
+                    )}
+                  >
+                    DWP site
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setShowNotes(true)}
@@ -1048,7 +1099,7 @@ function PayrollPageContent() {
                       <tr className="text-[10px] font-bold uppercase tracking-wide">
                         <th className="sticky left-0 z-20 bg-surface-muted" />
                         <th
-                          colSpan={12}
+                          colSpan={showDwp ? 12 : 10}
                           className="border-l border-border bg-info-soft px-3 py-1 text-center text-primary"
                         >
                           Employment
@@ -1068,14 +1119,14 @@ function PayrollPageContent() {
                         <TH className="sticky left-0 z-20 min-w-[220px] bg-surface-muted">
                           Employee name
                         </TH>
-                        <TH align="right">Other site hours</TH>
-                        <TH align="right">DWP hours</TH>
+                        <TH align="right">{showDwp ? "Other site hours" : "Units (hours)"}</TH>
+                        {showDwp ? <TH align="right">DWP hours</TH> : null}
                         <TH align="right">Bank holiday hrs</TH>
                         <TH align="right">Holiday entitlement</TH>
                         <TH align="right">Total hours</TH>
                         <TH>Comment</TH>
-                        <TH align="right">Other site rate</TH>
-                        <TH align="right">DWP site rate</TH>
+                        <TH align="right">{showDwp ? "Other site rate" : "Rate"}</TH>
+                        {showDwp ? <TH align="right">DWP site rate</TH> : null}
                         <TH align="right">Holiday rate</TH>
                         <TH align="right">Fixed amount</TH>
                         <TH align="right">Uniform cost (£)</TH>
@@ -1131,14 +1182,16 @@ function PayrollPageContent() {
                                 onCommit={(n) => saveLine(r.line.id, { unitsHours: n })}
                               />
                             </TD>
-                            <TD align="right">
-                              <NumCell
-                                label={`DWP hours for ${r.staff.name}`}
-                                value={r.line.dwpHours}
-                                disabled={!canEdit}
-                                onCommit={(n) => saveLine(r.line.id, { dwpHours: n })}
-                              />
-                            </TD>
+                            {showDwp ? (
+                              <TD align="right">
+                                <NumCell
+                                  label={`DWP hours for ${r.staff.name}`}
+                                  value={r.line.dwpHours}
+                                  disabled={!canEdit}
+                                  onCommit={(n) => saveLine(r.line.id, { dwpHours: n })}
+                                />
+                              </TD>
+                            ) : null}
                             <TD align="right">
                               <NumCell
                                 label={`Bank holiday hours for ${r.staff.name}`}
@@ -1183,14 +1236,16 @@ function PayrollPageContent() {
                                 onCommit={(n) => saveLine(r.line.id, { rate: n })}
                               />
                             </TD>
-                            <TD align="right">
-                              <NumCell
-                                label={`DWP site rate for ${r.staff.name}`}
-                                value={r.line.dwpRate}
-                                disabled={!canEdit}
-                                onCommit={(n) => saveLine(r.line.id, { dwpRate: n })}
-                              />
-                            </TD>
+                            {showDwp ? (
+                              <TD align="right">
+                                <NumCell
+                                  label={`DWP site rate for ${r.staff.name}`}
+                                  value={r.line.dwpRate}
+                                  disabled={!canEdit}
+                                  onCommit={(n) => saveLine(r.line.id, { dwpRate: n })}
+                                />
+                              </TD>
+                            ) : null}
                             <TD align="right">
                               <OptionalNumCell
                                 label={`Holiday rate for ${r.staff.name}`}
@@ -1269,9 +1324,11 @@ function PayrollPageContent() {
                         <TD align="right" mono>
                           {hrs(totals.unitsHours)}
                         </TD>
-                        <TD align="right" mono>
-                          {hrs(totals.dwpHours)}
-                        </TD>
+                        {showDwp ? (
+                          <TD align="right" mono>
+                            {hrs(totals.dwpHours)}
+                          </TD>
+                        ) : null}
                         <TD align="right" mono>
                           {hrs(totals.bankHolidayHours)}
                         </TD>
@@ -1283,7 +1340,7 @@ function PayrollPageContent() {
                         <TD />
                         <TD />
                         <TD />
-                        <TD />
+                        {showDwp ? <TD /> : null}
                         <TD align="right" mono>
                           {formatMoney(
                             filtered.reduce((sum, r) => sum + (r.line.uniformCost ?? 0), 0),
