@@ -3,17 +3,23 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
+  FileText,
   Info,
   Pencil,
   RefreshCw,
+  RotateCcw,
+  ShieldCheck,
   Trash2,
 } from "@/lib/icons";
+import { IconAction } from "@/components/ui/icon-action";
+import { TimesheetKpiStrip } from "@/components/app/timesheets/TimesheetKpiStrip";
 import { Button } from "@/components/ui/button";
-import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { EmptyState, Panel, PanelHeader } from "@/components/app/Panel";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
-import { SummaryCard } from "@/components/app/SummaryCard";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/ledger/calc";
 import { Pill, RowResultBadge, SheetStatusBadge } from "@/components/app/timesheets/badges";
@@ -72,6 +78,18 @@ function Notice({ tone, children }: { tone: "warn" | "info"; children: ReactNode
   );
 }
 
+/** Moving between sheets without going back to the list. */
+export interface SheetNav {
+  /** 1-based place of this sheet in the current list (null when it is not in it). */
+  position: number | null;
+  total: number;
+  onPrev?: () => void;
+  onNext?: () => void;
+  /** Sheets in this month that still need a look (not counting this one). */
+  reviewLeft: number;
+  onNextReview?: () => void;
+}
+
 export function SheetCheckPanel({
   sheet,
   onBack,
@@ -93,8 +111,10 @@ export function SheetCheckPanel({
   onDeletePayment,
   payBusy,
   busy = false,
+  nav,
 }: {
   sheet: TimesheetSheet;
+  nav?: SheetNav;
   onBack: () => void;
   onDownload: () => void;
   onPrint?: () => void;
@@ -156,32 +176,70 @@ export function SheetCheckPanel({
   const allMatch = t.issues === 0 && !t.statedMismatch && !notFound;
 
   return (
-    <div className="space-y-5">
-      <div className="lf-pagehead flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 max-w-full items-start gap-3">
+    <div className="lf-tsd space-y-3">
+      <div className="lf-tsd-head">
+        <div className="lf-tsd-title">
           <Button variant="outline" size="icon" aria-label="Back to all sheets" onClick={onBack}>
             <ArrowLeft className="size-4" />
           </Button>
-          <div className="min-w-0 break-words">
-            <h1 className="text-xl font-semibold text-foreground">{sheet.staffName}</h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <div className="min-w-0">
+            <h1 className="truncate text-lg font-semibold text-foreground">{sheet.staffName}</h1>
+            <p className="lf-tsd-meta">
               <span>{sheet.monthLabel}</span>
               <span className="num">NI {maskNi(sheet.ni)}</span>
-              <span className="min-w-0 break-all">{sheet.fileName}</span>
+              <span className="lf-tsd-file" title={sheet.fileName}>
+                {sheet.fileName}
+              </span>
               <Pill tone="mute">{FORMAT_LABEL[sheet.format]}</Pill>
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="lf-tsd-tools">
+          {nav ? (
+            <div className="lf-tsd-nav" role="group" aria-label="Move between sheets">
+              <IconAction
+                label="Previous sheet"
+                icon={ChevronLeft}
+                tone="neutral"
+                disabled={!nav.onPrev}
+                {...(nav.onPrev ? { onClick: nav.onPrev } : {})}
+              />
+              <span className="lf-tsd-pos num">
+                {nav.position ? `${nav.position} of ${nav.total}` : `${nav.total} sheets`}
+              </span>
+              <IconAction
+                label="Next sheet"
+                icon={ChevronRight}
+                tone="neutral"
+                disabled={!nav.onNext}
+                {...(nav.onNext ? { onClick: nav.onNext } : {})}
+              />
+              {nav.onNextReview ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="lf-tsd-next"
+                  onClick={nav.onNextReview}
+                >
+                  Next to review ({nav.reviewLeft})
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {onRecheck ? (
             <Button variant="outline" size="sm" disabled={busy} onClick={onRecheck}>
               <RefreshCw className="size-4" /> Check again
             </Button>
           ) : null}
           {onDelete ? (
-            <Button variant="outline" size="sm" disabled={busy} onClick={onDelete}>
-              <Trash2 className="size-4" /> Delete
-            </Button>
+            <IconAction
+              label="Delete this sheet"
+              tooltip="Delete"
+              icon={Trash2}
+              tone="danger"
+              disabled={busy}
+              onClick={onDelete}
+            />
           ) : null}
           <SheetStatusBadge status={sheet.status} />
         </div>
@@ -195,6 +253,30 @@ export function SheetCheckPanel({
           : suggested
             ? "border-warning/40 bg-warning-soft"
             : "border-primary/30 bg-primary/5";
+        if (verified && !editIdentity) {
+          return (
+            <section aria-label="Staff identity" className="lf-tsd-ident">
+              <span className="lf-tsd-ident-text">
+                <ShieldCheck className="size-4 text-success" aria-hidden="true" />
+                <span>
+                  Staff identity{" "}
+                  <strong>{sheet.matchedBy === "ni" ? "verified by NI number" : "approved"}</strong>
+                  : {sheet.staffName}
+                </span>
+              </span>
+              {onCorrectIdentity ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setEditIdentity(true)}
+                >
+                  <Pencil className="size-3.5" /> Edit identity
+                </Button>
+              ) : null}
+            </section>
+          );
+        }
         return (
           <section
             aria-label="Staff identity"
@@ -377,51 +459,59 @@ export function SheetCheckPanel({
         </Notice>
       ) : null}
 
-      <div className="lf-ts-summary -mx-1 grid gap-3 px-1 py-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <SummaryCard label="Hours on the sheet" value={fmtHours(t.sheetHours)} />
-        <SummaryCard
-          label="Hours in our records"
-          value={notFound ? "Not linked" : fmtHours(t.recordHours)}
-          sublabel={
-            notFound
+      <TimesheetKpiStrip
+        label="Sheet totals"
+        items={[
+          { key: "sheet", label: "Sheet hours", value: fmtHours(t.sheetHours) },
+          {
+            key: "rec",
+            label: "Our records",
+            value: notFound ? "Not linked" : fmtHours(t.recordHours),
+            hint: notFound
               ? "Match this sheet to a staff member first"
-              : "Imported shifts for this staff member and month"
-          }
-        />
-        <SummaryCard
-          label="Difference"
-          value={notFound ? "Not compared" : fmtDiff(t.diff)}
-          tone={notFound ? "warning" : t.diff === 0 ? "success" : t.diff > 0 ? "danger" : "warning"}
-          {...(!notFound && t.diff !== 0
-            ? { sublabel: t.diff > 0 ? "Sheet is higher" : "Sheet is lower" }
-            : {})}
-        />
-        <SummaryCard
-          label="Rows to look at"
-          value={String(t.issues)}
-          sublabel={`of ${sheet.rows.length} rows`}
-          tone={t.issues ? "warning" : "success"}
-        />
-        <SummaryCard
-          label="Payable hours"
-          value={notFound || !t.payCalculated ? "—" : fmtHours(t.payHours)}
-          sublabel={
-            notFound
+              : "Imported shifts for this staff member and month",
+          },
+          {
+            key: "diff",
+            label: "Difference",
+            value: notFound ? "Not compared" : fmtDiff(t.diff),
+            tone: notFound
+              ? "warning"
+              : t.diff === 0
+                ? "success"
+                : t.diff > 0
+                  ? "danger"
+                  : "warning",
+            hint:
+              !notFound && t.diff !== 0 ? (t.diff > 0 ? "Sheet is higher" : "Sheet is lower") : "",
+          },
+          {
+            key: "issues",
+            label: "Rows to look at",
+            value: `${t.issues} of ${sheet.rows.length}`,
+            tone: t.issues ? "warning" : "success",
+          },
+          {
+            key: "payh",
+            label: "Payable hours",
+            value: notFound || !t.payCalculated ? "—" : fmtHours(t.payHours),
+            hint: notFound
               ? "Match this sheet to a staff member first"
               : !t.payCalculated
                 ? "Press Check again to calculate"
                 : t.issues
                   ? "Rows still to look at are not included"
-                  : "Matched rows + accepted actual hours"
-          }
-        />
-        <SummaryCard
-          label="Amount to pay"
-          value={notFound || !t.payCalculated ? "—" : formatMoney(t.payAmount)}
-          sublabel="Payable hours × rate"
-          tone={t.payCalculated && !notFound && t.issues === 0 ? "success" : "warning"}
-        />
-      </div>
+                  : "Matched rows + accepted actual hours",
+          },
+          {
+            key: "amt",
+            label: "Amount to pay",
+            value: notFound || !t.payCalculated ? "—" : formatMoney(t.payAmount),
+            tone: t.payCalculated && !notFound && t.issues === 0 ? "success" : "warning",
+            hint: "Payable hours × rate",
+          },
+        ]}
+      />
 
       {sheet.rows.some((row) => /Possible duplicate|more than 24 hours/.test(row.note ?? "")) ? (
         <Notice tone="warn">
@@ -433,7 +523,7 @@ export function SheetCheckPanel({
       <Panel>
         <PanelHeader
           title="Shift by shift"
-          description={`${rows.length} of ${sheet.rows.length} rows shown. Sites come from the uploaded sheet; differences from salary records appear in Note.`}
+          description={`${rows.length} of ${sheet.rows.length} rows shown`}
           actions={
             <div className="flex items-center gap-2">
               {openIssues.length > 0 ? (
@@ -461,18 +551,18 @@ export function SheetCheckPanel({
         {rows.length === 0 ? (
           <EmptyState title="Nothing to look at" description="Every row matches our records." />
         ) : (
-          <TableWrap>
-            <Table className="min-w-[1180px]">
+          <div className="lf-tsd-scroll">
+            <Table className="lf-tsd-table min-w-[900px]">
               <THead>
                 <TR>
                   <TH>Date</TH>
-                  <TH>Site on sheet</TH>
-                  <TH>Start / end</TH>
-                  <TH align="right">Sheet hours</TH>
-                  <TH align="right">Recorded hours</TH>
-                  <TH align="right">Difference</TH>
+                  <TH>Site</TH>
+                  <TH>Times</TH>
+                  <TH align="right">Sheet</TH>
+                  <TH align="right">Recorded</TH>
+                  <TH align="right">Diff</TH>
                   <TH align="right">Rate</TH>
-                  <TH align="right">Pay hours</TH>
+                  <TH align="right">Pay hrs</TH>
                   <TH align="right">Amount</TH>
                   <TH>Result</TH>
                   <TH>Note</TH>
@@ -498,7 +588,7 @@ export function SheetCheckPanel({
                       )}
                     >
                       <TD className="whitespace-nowrap font-medium">{fmtDate(row.date)}</TD>
-                      <TD className="w-[190px] max-w-[190px] whitespace-normal break-words">
+                      <TD className="lf-tsd-site" title={row.site || "Not provided"}>
                         {row.site || "Not provided"}
                       </TD>
                       <TD mono className="whitespace-nowrap">
@@ -543,21 +633,15 @@ export function SheetCheckPanel({
                         )}
                       </TD>
                       <TD>
-                        <RowResultBadge result={row.result} />
-                        {row.accepted ? (
-                          <div className="mt-1">
-                            <Pill tone="good">Accepted</Pill>
-                          </div>
-                        ) : null}
-                        {row.edited ? (
-                          <div className="mt-1">
-                            <Pill tone="good">Edited</Pill>
-                          </div>
-                        ) : null}
+                        <span className="lf-tsd-results">
+                          <RowResultBadge result={row.result} />
+                          {row.accepted ? <Pill tone="good">Accepted</Pill> : null}
+                          {row.edited ? <Pill tone="good">Edited</Pill> : null}
+                        </span>
                       </TD>
-                      <TD className="w-[300px] max-w-[300px] whitespace-normal break-words text-xs">
+                      <TD className="lf-tsd-note-cell text-xs">
                         {row.accepted ? (
-                          <p className="lf-clamp2 text-foreground" title={row.accepted.note}>
+                          <p className="lf-tsd-clamp text-foreground" title={row.accepted.note}>
                             <span className="font-medium">
                               {row.accepted.actualHours !== null &&
                               row.accepted.actualHours !== undefined
@@ -570,7 +654,7 @@ export function SheetCheckPanel({
                             </span>
                           </p>
                         ) : row.edited ? (
-                          <p className="lf-clamp2 text-foreground" title={row.edited.note ?? ""}>
+                          <p className="lf-tsd-clamp text-foreground" title={row.edited.note ?? ""}>
                             <span className="font-medium">
                               Edited: {fmtHours(row.edited.hours)} × {formatMoney(row.edited.rate)}
                             </span>
@@ -581,7 +665,7 @@ export function SheetCheckPanel({
                             </span>
                           </p>
                         ) : row.note ? (
-                          <p className="lf-clamp2 text-muted-foreground" title={row.note}>
+                          <p className="lf-tsd-clamp text-muted-foreground" title={row.note}>
                             {row.note}
                           </p>
                         ) : (
@@ -589,58 +673,53 @@ export function SheetCheckPanel({
                         )}
                       </TD>
                       <TD align="right" className="w-[1%] whitespace-nowrap">
-                        <div className="flex flex-nowrap items-center justify-end gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7"
+                        <div className="lf-tsg-actions">
+                          <IconAction
+                            label="Read the original row"
+                            tooltip="Read"
+                            icon={Eye}
+                            tone="neutral"
                             onClick={() => setReadRow(row)}
-                          >
-                            <Eye className="size-3.5" /> Read
-                          </Button>
+                          />
                           {row.accepted && onAcceptRow ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7"
+                            <IconAction
+                              label="Edit the acceptance note"
+                              tooltip="Edit note"
+                              icon={FileText}
+                              tone="edit"
                               disabled={busy}
                               onClick={() => setDialogRow(row)}
-                            >
-                              Edit note
-                            </Button>
+                            />
                           ) : null}
                           {row.accepted && onUnacceptRow ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 text-muted-foreground"
+                            <IconAction
+                              label="Withdraw the acceptance"
+                              tooltip="Withdraw"
+                              icon={RotateCcw}
+                              tone="neutral"
                               disabled={busy}
                               onClick={() => onUnacceptRow(row.id)}
-                            >
-                              Withdraw
-                            </Button>
+                            />
                           ) : null}
                           {!row.accepted && !row.edited && open && onAcceptRow ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 border-primary/40 text-primary hover:bg-primary/10"
+                            <IconAction
+                              label="Accept this difference with a note"
+                              tooltip="Accept with note"
+                              icon={Check}
+                              tone="edit"
                               disabled={busy}
                               onClick={() => setDialogRow(row)}
-                            >
-                              Accept with note
-                            </Button>
+                            />
                           ) : null}
                           {onEditRow && !row.note?.startsWith("Counted once") ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7"
+                            <IconAction
+                              label="Edit this shift"
+                              tooltip="Edit shift"
+                              icon={Pencil}
+                              tone="edit"
                               disabled={busy}
                               onClick={() => setEditRow(row)}
-                            >
-                              <Pencil className="size-3.5" /> Edit
-                            </Button>
+                            />
                           ) : null}
                         </div>
                       </TD>
@@ -649,7 +728,7 @@ export function SheetCheckPanel({
                 })}
               </TBody>
             </Table>
-          </TableWrap>
+          </div>
         )}
       </Panel>
 
@@ -665,7 +744,7 @@ export function SheetCheckPanel({
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted/50 px-4 py-3">
+      <div className="lf-tsd-foot flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-muted/50 px-4 py-2.5">
         <p className="text-[13px] text-muted-foreground">
           {notFound
             ? "Add this person to Staff first, then check the sheet again."

@@ -1,5 +1,8 @@
-import { Button } from "@/components/ui/button";
-import { SheetStatusBadge, Pill } from "./badges";
+import { useEffect, useRef, type KeyboardEvent } from "react";
+
+import { AlertTriangle, Eye, Trash2 } from "@/lib/icons";
+import { IconAction } from "@/components/ui/icon-action";
+import { SheetStatusBadge } from "./badges";
 import { fmtHours, fmtDiff, fmtDateTime, maskNi, FORMAT_LABEL } from "@/lib/timesheets/data";
 import { formatMoney } from "@/lib/ledger/calc";
 import type { SheetListItem } from "@/lib/timesheets/listTypes";
@@ -11,168 +14,242 @@ function initials(name: string) {
   return (a + b).toUpperCase();
 }
 
+/** File name, format and upload time: moved out of the row into its tooltip to keep rows thin. */
+function sheetTitle(s: SheetListItem) {
+  const file = `${FORMAT_LABEL[s.format]} · ${s.fileName}${s.sheetLabel ? ` (${s.sheetLabel})` : ""}`;
+  return `${file}\nUploaded ${fmtDateTime(s.uploadedAt)}${s.uploadedByName ? ` by ${s.uploadedByName}` : ""}`;
+}
+
+function diffTone(s: SheetListItem) {
+  if (s.status === "staff_not_found" || s.diff === 0) return "zero";
+  return s.diff > 0 ? "up" : "down";
+}
+
+/**
+ * The uploaded sheets as a dense, Excel-like grid: one thin row per person (md and up) or a
+ * compact card (phones). The scrolling, sticky header and paging are handled by the parent
+ * (`.lf-tsg-scroll`), so this works the same for 20 sheets or 10,000.
+ * Keyboard: Up / Down move between rows, Enter or a click opens the sheet.
+ */
 export function TimesheetList({
   items,
   disabled,
   onOpen,
   onDelete,
+  showMonth = false,
+  focusId = null,
 }: {
   items: SheetListItem[];
   disabled: boolean;
   onOpen: (id: string) => void;
   /** Left out for people without the Delete permission. */
   onDelete?: (sheet: SheetListItem) => void;
+  /** Show the month next to the name (when "All months" is selected). */
+  showMonth?: boolean;
+  /** The sheet that was open a moment ago: scrolled into view and focused after Back. */
+  focusId?: string | null;
 }) {
-  const actions = (s: SheetListItem) => (
-    <div className="mt-2 flex flex-wrap gap-2">
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => onOpen(s.id)}
-        aria-label={`Review ${s.staffName}`}
-      >
-        Review
-      </Button>
-      {onDelete ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive"
-          disabled={disabled}
-          onClick={() => onDelete(s)}
-          aria-label={`Delete timesheet for ${s.staffName}`}
-        >
-          Delete
-        </Button>
-      ) : null}
-    </div>
-  );
-  const identity = (s: SheetListItem) => (
-    <div className="flex min-w-0 items-start gap-3">
-      <span className="lf-ts-avatar" aria-hidden="true">
-        {initials(s.staffName)}
-      </span>
-      <div className="min-w-0 space-y-1">
-        <button
-          type="button"
-          className="text-left font-semibold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-          onClick={() => onOpen(s.id)}
-        >
-          {s.staffName}
-        </button>
-        <p className="text-xs text-muted-foreground">
-          {s.monthLabel} · NI {maskNi(s.ni)}
-        </p>
-        <p title={s.fileName} className="break-all text-xs text-muted-foreground">
-          {FORMAT_LABEL[s.format]} · {s.fileName}
-          {s.sheetLabel ? ` (${s.sheetLabel})` : ""}
-        </p>
-        <p className="text-xs text-muted-foreground">Uploaded {fmtDateTime(s.uploadedAt)}</p>
-        {s.matchedBy === "name" && !s.staffConfirmed ? (
-          <Pill tone="warn">Confirm name match</Pill>
-        ) : null}
-        {s.statedMismatch ? <Pill tone="warn">File total differs from rows</Pill> : null}
-      </div>
-    </div>
-  );
+  const tbody = useRef<HTMLTableSectionElement>(null);
+
+  useEffect(() => {
+    if (!focusId || !tbody.current) return;
+    const row = tbody.current.querySelector<HTMLElement>(`[data-id="${CSS.escape(focusId)}"]`);
+    row?.scrollIntoView({ block: "center" });
+    row?.focus({ preventScroll: true });
+  }, [focusId, items]);
+
+  const move = (from: HTMLElement, delta: number) => {
+    const rows = Array.from(tbody.current?.querySelectorAll<HTMLElement>("tr[data-id]") ?? []);
+    const at = rows.indexOf(from);
+    rows[at + delta]?.focus();
+  };
+
+  const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, id: string) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      onOpen(id);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      move(e.currentTarget, 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      move(e.currentTarget, -1);
+    }
+  };
+
   const record = (s: SheetListItem) =>
-    s.status === "staff_not_found" ? "Not linked" : fmtHours(s.recordHours);
-  const diff = (s: SheetListItem) =>
-    s.status === "staff_not_found" ? "Not compared" : fmtDiff(s.diff);
+    s.status === "staff_not_found" ? "—" : fmtHours(s.recordHours);
+  const diff = (s: SheetListItem) => (s.status === "staff_not_found" ? "—" : fmtDiff(s.diff));
+  const payHrs = (s: SheetListItem) =>
+    s.status === "staff_not_found" || s.payHours === null ? "—" : fmtHours(s.payHours);
   const pay = (s: SheetListItem) =>
     s.status === "staff_not_found" || s.payAmount === null
       ? "—"
       : `${formatMoney(s.payAmount)}${s.issues > 0 ? " *" : ""}`;
-  const payHrs = (s: SheetListItem) =>
-    s.status === "staff_not_found" || s.payHours === null ? "—" : fmtHours(s.payHours);
+
+  const flags = (s: SheetListItem) => (
+    <>
+      {s.matchedBy === "name" && !s.staffConfirmed ? (
+        <span
+          className="lf-tsg-flag"
+          title="Found by name only: open the sheet and approve the match"
+        >
+          <AlertTriangle className="size-3" aria-hidden="true" /> Confirm
+        </span>
+      ) : null}
+      {s.statedMismatch ? (
+        <span className="lf-tsg-flag" title="The total written on the file differs from its rows">
+          <AlertTriangle className="size-3" aria-hidden="true" /> Total
+        </span>
+      ) : null}
+    </>
+  );
+
+  const actions = (s: SheetListItem) => (
+    <div className="lf-tsg-actions" onClick={(e) => e.stopPropagation()}>
+      <IconAction
+        label={`Review ${s.staffName}`}
+        tooltip="Review"
+        icon={Eye}
+        tone="neutral"
+        onClick={() => onOpen(s.id)}
+      />
+      {onDelete ? (
+        <IconAction
+          label={`Delete timesheet for ${s.staffName}`}
+          tooltip="Delete"
+          icon={Trash2}
+          tone="danger"
+          disabled={disabled}
+          onClick={() => onDelete(s)}
+        />
+      ) : null}
+    </div>
+  );
+
   return (
     <>
-      <p className="lf-ts-note border-b border-border px-4 py-3 text-xs text-muted-foreground">
-        Sheet hours are compared with imported shifts for the same staff member and month.
-        Difference = sheet hours minus recorded hours (differences you accepted are not counted).
-        Pay = matched rows + the actual hours you entered when accepting a difference, × rate. * =
-        rows still to look at are not included yet.
-      </p>
-      <div className="lf-ts-cards md:hidden">
+      {/* Phones: one compact card per person. */}
+      <ul className="lf-tsg-mlist md:hidden">
         {items.map((s) => (
-          <article key={s.id} data-status={s.status} className="lf-ts-card space-y-3 p-4">
-            {identity(s)}
-            <dl className="lf-ts-stats grid grid-cols-3 gap-2 rounded-lg bg-surface-muted p-3 text-xs">
+          <li key={s.id} data-status={s.status} className="lf-tsg-mcard">
+            <button type="button" className="lf-tsg-mhead" onClick={() => onOpen(s.id)}>
+              <span className="lf-tsg-avatar" aria-hidden="true">
+                {initials(s.staffName)}
+              </span>
+              <span className="lf-tsg-mname">
+                <b>{s.staffName}</b>
+                <small>
+                  {s.monthLabel} · NI {maskNi(s.ni)}
+                </small>
+              </span>
+              <SheetStatusBadge status={s.status} />
+            </button>
+            <dl className="lf-tsg-mstats">
               <div>
-                <dt className="text-muted-foreground">Pay hours</dt>
-                <dd className="mt-1 font-semibold num">{payHrs(s)}</dd>
-              </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground">Amount to pay</dt>
-                <dd className="mt-1 font-semibold num">{pay(s)}</dd>
+                <dt>Sheet</dt>
+                <dd className="num">{fmtHours(s.sheetHours)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Sheet hours</dt>
-                <dd className="mt-1 font-semibold num">{fmtHours(s.sheetHours)}</dd>
+                <dt>Recorded</dt>
+                <dd className="num">{record(s)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Recorded hours</dt>
-                <dd className="mt-1 font-semibold num">{record(s)}</dd>
+                <dt>Diff</dt>
+                <dd className="num" data-diff={diffTone(s)}>
+                  {diff(s)}
+                </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Difference</dt>
-                <dd className="mt-1 font-semibold num">{diff(s)}</dd>
+                <dt>Pay</dt>
+                <dd className="num">{pay(s)}</dd>
               </div>
             </dl>
-            <SheetStatusBadge status={s.status} />
-            {actions(s)}
-          </article>
+            <div className="lf-tsg-mfoot">
+              <span className="lf-tsg-flags">{flags(s)}</span>
+              {actions(s)}
+            </div>
+          </li>
         ))}
-      </div>
-      <div className="hidden md:block">
-        <table className="lf-ts-table w-full table-fixed text-left text-xs">
-          <thead className="bg-surface-muted text-muted-foreground">
-            <tr>
-              <th scope="col" className="w-[26%] px-4 py-3">
-                Staff / uploaded file
-              </th>
-              <th scope="col" className="w-[10%] px-2 py-3 text-right">
-                Sheet hours
-              </th>
-              <th scope="col" className="w-[10%] px-2 py-3 text-right">
-                Recorded hours
-              </th>
-              <th scope="col" className="w-[9%] px-2 py-3 text-right">
-                Difference
-              </th>
-              <th scope="col" className="w-[9%] px-2 py-3 text-right">
-                Pay hours
-              </th>
-              <th scope="col" className="w-[12%] px-2 py-3 text-right">
-                Amount to pay
-              </th>
-              <th scope="col" className="w-[24%] px-4 py-3">
-                Status / actions
-              </th>
+      </ul>
+
+      {/* md and up: the dense grid. */}
+      <table className="lf-tsg-table hidden md:table">
+        <colgroup>
+          <col />
+          <col className="lf-c-ni" />
+          <col className="lf-c-num" />
+          <col className="lf-c-num" />
+          <col className="lf-c-num-s" />
+          <col className="lf-c-num-s" />
+          <col className="lf-c-amt" />
+          <col className="lf-c-status" />
+          <col className="lf-c-act" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Staff</th>
+            <th scope="col">NI</th>
+            <th scope="col" className="r">
+              Sheet
+            </th>
+            <th scope="col" className="r">
+              Recorded
+            </th>
+            <th scope="col" className="r">
+              Diff
+            </th>
+            <th scope="col" className="r">
+              Pay hrs
+            </th>
+            <th scope="col" className="r">
+              Amount
+            </th>
+            <th scope="col">Status</th>
+            <th scope="col" className="r">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody ref={tbody}>
+          {items.map((s) => (
+            <tr
+              key={s.id}
+              data-id={s.id}
+              data-status={s.status}
+              tabIndex={0}
+              title={sheetTitle(s)}
+              className="lf-tsg-row"
+              onClick={() => onOpen(s.id)}
+              onKeyDown={(e) => onRowKey(e, s.id)}
+            >
+              <td>
+                <span className="lf-tsg-who">
+                  <span className="lf-tsg-avatar" aria-hidden="true">
+                    {initials(s.staffName)}
+                  </span>
+                  <span className="lf-tsg-name">{s.staffName}</span>
+                  {showMonth ? <span className="lf-tsg-month">{s.monthLabel}</span> : null}
+                  {flags(s)}
+                </span>
+              </td>
+              <td className="lf-tsg-ni num">{maskNi(s.ni)}</td>
+              <td className="r num">{fmtHours(s.sheetHours)}</td>
+              <td className="r num">{record(s)}</td>
+              <td className="r num" data-diff={diffTone(s)}>
+                {diff(s)}
+              </td>
+              <td className="r num">{payHrs(s)}</td>
+              <td className="r num lf-tsg-amt">{pay(s)}</td>
+              <td className="lf-tsg-status">
+                <SheetStatusBadge status={s.status} />
+              </td>
+              <td className="r">{actions(s)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {items.map((s) => (
-              <tr
-                key={s.id}
-                data-status={s.status}
-                className="lf-ts-row border-t border-border align-top hover:bg-surface-muted/40"
-              >
-                <td className="px-4 py-4">{identity(s)}</td>
-                <td className="px-2 py-4 text-right font-semibold num">{fmtHours(s.sheetHours)}</td>
-                <td className="px-2 py-4 text-right num">{record(s)}</td>
-                <td className="px-2 py-4 text-right num">{diff(s)}</td>
-                <td className="px-2 py-4 text-right num">{payHrs(s)}</td>
-                <td className="px-2 py-4 text-right font-semibold num">{pay(s)}</td>
-                <td className="px-4 py-4">
-                  <SheetStatusBadge status={s.status} />
-                  {actions(s)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     </>
   );
 }

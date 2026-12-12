@@ -5,14 +5,11 @@ import { useEffect, useState, useRef } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Circle,
-  Download,
-  ListChecks,
-  MoreHorizontal,
-  Printer,
+  FileSpreadsheet,
+  FileText,
+  Info,
   RefreshCw,
   Search,
   Upload,
@@ -21,14 +18,11 @@ import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader } from "@/components/app/Panel";
 import { FilterBar } from "@/components/app/FilterBar";
-import { SummaryCard } from "@/components/app/SummaryCard";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { IconAction } from "@/components/ui/icon-action";
+import { MonthRail } from "@/components/app/timesheets/MonthRail";
+import { TimesheetKpiStrip } from "@/components/app/timesheets/TimesheetKpiStrip";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -76,6 +70,7 @@ import {
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
 import { fmtHours, type SheetStatus, type TimesheetSheet } from "@/lib/timesheets/data";
+import type { SheetNav } from "@/components/app/timesheets/SheetCheckPanel";
 import { formatMoney } from "@/lib/ledger/calc";
 
 export const Route = createFileRoute("/timesheets/")({
@@ -102,10 +97,26 @@ function TimesheetsPage() {
 }
 
 const ALL = "all";
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 100;
 /** The Excel report is built from this many sheets at most, fetched 50 at a time. */
 const REPORT_MAX_SHEETS = 1000;
 const REPORT_STEP = 50;
+
+/** Ids of the sheets that match a filter, in list order, up to `cap` (light calls, no shift rows). */
+async function fetchSheetIds(
+  filter: { month: string; search: string; status: SheetStatus | typeof ALL },
+  cap: number,
+): Promise<string[]> {
+  const ids: string[] = [];
+  for (let pageNo = 1; ids.length < cap; pageNo++) {
+    const res = await unwrap(
+      listTimesheetSheets({ data: { ...filter, page: pageNo, pageSize: 100 } }),
+    );
+    ids.push(...res.items.map((i) => i.id));
+    if (res.items.length === 0 || pageNo * 100 >= res.total) break;
+  }
+  return ids.slice(0, cap);
+}
 
 function TimesheetsPageContent() {
   const { isAdmin, can, ready } = usePermissions();
@@ -128,6 +139,9 @@ function TimesheetsPageContent() {
   const deleteButton = useRef<HTMLButtonElement>(null);
   const deleting = useRef(false);
   const [progress, setProgress] = useState("");
+  /** The sheet that was open a moment ago: the list scrolls back to it. */
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const lastReviewIdx = useRef(0);
 
   // Search is sent to the server a moment after typing stops.
   useEffect(() => {
@@ -171,6 +185,23 @@ function TimesheetsPageContent() {
     enabled: ready && canView && openId !== null && openQ.data?.status !== "staff_not_found",
   });
 
+  // For Previous / Next / "Next to review" on a single sheet (ids only, so it stays light).
+  const navQ = useQuery({
+    queryKey: ["timesheets", "nav", filter],
+    queryFn: () => fetchSheetIds(filter, 1000),
+    enabled: ready && canView && openId !== null,
+    staleTime: 30_000,
+  });
+  const reviewQ = useQuery({
+    queryKey: ["timesheets", "review", activeMonth],
+    queryFn: async () => [
+      ...(await fetchSheetIds({ month: activeMonth, search: "", status: "needs_review" }, 500)),
+      ...(await fetchSheetIds({ month: activeMonth, search: "", status: "staff_not_found" }, 500)),
+    ],
+    enabled: ready && canView && openId !== null,
+    staleTime: 30_000,
+  });
+
   const lockMonth = openQ.data?.month ?? activeMonth;
   const lockQ = useQuery({
     queryKey: ["timesheets", "lock", lockMonth],
@@ -182,8 +213,8 @@ function TimesheetsPageContent() {
   const lockUnknown = lockMonth !== ALL && (lockQ.isPending || lockQ.isError);
   const lockControl =
     lockMonth !== ALL ? (
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-muted/40 px-4 py-3">
-        <span className="text-sm">
+      <div className="lf-lockbar">
+        <span className="text-xs">
           {lockQ.isError
             ? "Month lock could not be loaded. Check the required SQL migration."
             : lockQ.isPending
@@ -375,6 +406,11 @@ function TimesheetsPageContent() {
     </AlertDialog>
   );
 
+  const sum = list?.summary;
+  const items = list?.items ?? [];
+  const total = list?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
   if (!ready) return null;
   if (!canView) {
     return (
@@ -389,6 +425,37 @@ function TimesheetsPageContent() {
 
   if (openId) {
     const open = openQ.data;
+    const navIds = navQ.data ?? [];
+    const navIndex = navIds.indexOf(openId);
+    const reviewIds = reviewQ.data ?? [];
+    const reviewAt = reviewIds.indexOf(openId);
+    if (reviewAt >= 0) lastReviewIdx.current = reviewAt;
+    const reviewLeft = reviewIds.filter((id) => id !== openId).length;
+    // When the sheet just left the review list (it was fixed), the next one has moved into its place.
+    const reviewNextId =
+      reviewAt >= 0
+        ? (reviewIds[reviewAt + 1] ?? reviewIds.find((id) => id !== openId))
+        : reviewIds[Math.min(lastReviewIdx.current, Math.max(0, reviewIds.length - 1))];
+    const goTo = (id: string | undefined) => {
+      if (id && id !== openId) setOpenId(id);
+    };
+    const prevId = navIndex > 0 ? navIds[navIndex - 1] : undefined;
+    const nextId = navIndex >= 0 ? navIds[navIndex + 1] : undefined;
+    const closeSheet = () => {
+      if (navIndex >= 0) setPage(Math.floor(navIndex / PAGE_SIZE) + 1);
+      setFocusId(openId);
+      setOpenId(null);
+    };
+    const sheetNav: SheetNav = {
+      position: navIndex >= 0 ? navIndex + 1 : null,
+      total: navIds.length || total,
+      ...(prevId ? { onPrev: () => goTo(prevId) } : {}),
+      ...(nextId ? { onNext: () => goTo(nextId) } : {}),
+      reviewLeft,
+      ...(reviewNextId && reviewNextId !== openId
+        ? { onNextReview: () => goTo(reviewNextId) }
+        : {}),
+    };
     if (openQ.isLoading) {
       return (
         <div className="space-y-4">
@@ -413,13 +480,14 @@ function TimesheetsPageContent() {
       );
     }
     return (
-      <div className="space-y-5">
+      <div className="space-y-3">
         {lockControl}
         <SheetCheckPanel
           key={open.id + ":" + open.sourceName + ":" + open.sourceNi + ":" + open.sourceDob}
           sheet={open}
+          nav={sheetNav}
           busy={busy || locked || lockUnknown}
-          onBack={() => setOpenId(null)}
+          onBack={closeSheet}
           onDownload={() => void downloadReport([open])}
           onPrint={() =>
             void guarded(() => printTimesheetReport([open]), "Could not open the PDF receipt.")
@@ -582,218 +650,221 @@ function TimesheetsPageContent() {
     );
   }
 
-  const sum = list?.summary;
-  const items = list?.items ?? [];
-  const total = list?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const filtered = Boolean(search) || status !== ALL;
+  const pickStatus = (next: string) => {
+    setStatus(status === next ? ALL : next);
+    setPage(1);
+  };
+  const exportBusy = busy || Boolean(progress);
 
   return (
-    <div className="space-y-5">
-      {lockControl}
-      <div className="lf-pagehead flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <div className="lf-tsg-page">
+      <div className="lf-tsg-head">
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold text-foreground">Timesheet Check</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Upload the hours your staff sent and see where they differ from your own records.
-          </p>
+          <p className="lf-tsg-sub">Compare the hours staff sent with your own shift records.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={activeMonth}
-            onValueChange={(v) => {
-              setMonth(v);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="lf-fixed-select h-9 w-44" aria-label="Choose the month">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All months</SelectItem>
-              {months.map((m) => (
-                <SelectItem key={m.month} value={m.month}>
-                  {m.label} ({m.sheets})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="lf-tsg-headtools">
+          {progress ? <span className="lf-tsg-progress">{progress}</span> : null}
+          {canEdit ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || activeMonth === ALL || (sum?.total ?? 0) === 0}
+              onClick={() => void recheckMonth()}
+            >
+              <RefreshCw className="size-4" /> Check month
+            </Button>
+          ) : null}
+          <ExportMenu
+            busy={exportBusy}
+            disabled={total === 0}
+            items={[
+              {
+                label: "Report (Excel)",
+                icon: FileSpreadsheet,
+                onSelect: () => void downloadAll(),
+              },
+              {
+                label: "Print / PDF receipts",
+                icon: FileText,
+                onSelect: () => void downloadAll("pdf"),
+              },
+            ]}
+          />
           {canCreate ? (
-            <Button disabled={busy || locked || lockUnknown} onClick={() => setUploadOpen(true)}>
+            <Button
+              size="sm"
+              disabled={busy || locked || lockUnknown}
+              onClick={() => setUploadOpen(true)}
+            >
               <Upload className="size-4" /> Upload timesheets
             </Button>
           ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="More actions" disabled={busy}>
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {canEdit ? (
-                <DropdownMenuItem
-                  disabled={activeMonth === ALL || (sum?.total ?? 0) === 0}
-                  onSelect={() => void recheckMonth()}
-                >
-                  <RefreshCw className="mr-2 size-4" /> Check month again
-                </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuItem disabled={total === 0} onSelect={() => void downloadAll()}>
-                <Download className="mr-2 size-4" /> Download report
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={total === 0} onSelect={() => void downloadAll("pdf")}>
-                <Printer className="mr-2 size-4" /> Print / PDF receipts
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </div>
 
-      {progress ? <p className="text-[13px] text-muted-foreground">{progress}</p> : null}
+      <MonthRail
+        months={months}
+        active={activeMonth}
+        allValue={ALL}
+        onSelect={(m) => {
+          setMonth(m);
+          setPage(1);
+        }}
+        summary={sum}
+        locked={locked}
+        lockKnown={!lockUnknown}
+        trailing={lockControl}
+      />
 
-      <div className="lf-ts-summary grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <SummaryCard
-          label={activeMonth === ALL ? "Sheets" : "Sheets this month"}
-          value={String(sum?.total ?? 0)}
-          icon={ListChecks}
-        />
-        <SummaryCard label="All matching" value={String(sum?.ready ?? 0)} tone="success" />
-        <SummaryCard
-          label="Need a look"
-          value={String(sum?.needsReview ?? 0)}
-          tone={sum?.needsReview ? "warning" : "success"}
-        />
-        <SummaryCard
-          label="Staff not found"
-          value={String(sum?.notFound ?? 0)}
-          sublabel="Check the name / NI read from the sheet"
-          tone={sum?.notFound ? "danger" : "success"}
-        />
-        <SummaryCard
-          label="Hours to pay"
-          value={fmtHours(sum?.payHours ?? 0)}
-          sublabel={
-            sum?.payMissing
+      <TimesheetKpiStrip
+        label="Totals for this month"
+        items={[
+          {
+            key: "all",
+            label: activeMonth === ALL ? "Sheets" : "Sheets this month",
+            value: String(sum?.total ?? 0),
+            onClick: () => {
+              setStatus(ALL);
+              setPage(1);
+            },
+            active: status === ALL,
+          },
+          {
+            key: "ready",
+            label: "All matching",
+            value: String(sum?.ready ?? 0),
+            tone: "success",
+            onClick: () => pickStatus("ready"),
+            active: status === "ready",
+          },
+          {
+            key: "review",
+            label: "Need a look",
+            value: String(sum?.needsReview ?? 0),
+            tone: sum?.needsReview ? "warning" : "success",
+            onClick: () => pickStatus("needs_review"),
+            active: status === "needs_review",
+          },
+          {
+            key: "missing",
+            label: "Staff not found",
+            value: String(sum?.notFound ?? 0),
+            tone: sum?.notFound ? "danger" : "success",
+            hint: "Check the name / NI read from the sheet",
+            onClick: () => pickStatus("staff_not_found"),
+            active: status === "staff_not_found",
+          },
+          {
+            key: "hours",
+            label: "Hours to pay",
+            value: fmtHours(sum?.payHours ?? 0),
+            tone: sum?.payMissing ? "warning" : "default",
+            hint: sum?.payMissing
               ? `${sum.payMissing} sheet(s) not calculated yet (locked month or still working)`
-              : "Matched rows + accepted actual hours"
-          }
-          tone={sum?.payMissing ? "warning" : "default"}
-        />
-        <SummaryCard
-          label="Total payment"
-          value={formatMoney(sum?.payAmount ?? 0)}
-          sublabel={
-            sum?.needsReview ? "Rows still to look at are not included yet" : "Hours to pay × rate"
-          }
-          tone={sum?.needsReview || sum?.payMissing ? "warning" : "success"}
-        />
-      </div>
+              : "Matched rows + accepted actual hours",
+          },
+          {
+            key: "pay",
+            label: "Total payment",
+            value: formatMoney(sum?.payAmount ?? 0),
+            tone: sum?.needsReview || sum?.payMissing ? "warning" : "success",
+            hint: sum?.needsReview
+              ? "Rows still to look at are not included yet"
+              : "Hours to pay × rate",
+          },
+        ]}
+      />
 
-      {activeMonth !== ALL && (sum?.total ?? 0) > 0 ? (
-        <MonthChecklist
-          uploaded={sum?.total ?? 0}
-          notFound={sum?.notFound ?? 0}
-          needsReview={sum?.needsReview ?? 0}
-          ready={sum?.ready ?? 0}
-          locked={locked}
-        />
-      ) : null}
+      <Panel className="lf-tsg-panel">
+        <FilterBar className="lf-tsg-toolbar">
+          <span className="lf-tsg-count">
+            {total.toLocaleString("en-GB")} sheet{total === 1 ? "" : "s"}
+            {filtered ? " match" : ""}
+          </span>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Search timesheets by staff or file name"
+              placeholder="Search name or file"
+              className="h-8 pl-8"
+            />
+          </div>
+          <Select
+            value={status}
+            onValueChange={(v) => {
+              setStatus(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger className="h-8" aria-label="Filter timesheets by status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All statuses</SelectItem>
+              <SelectItem value="ready">All matching</SelectItem>
+              <SelectItem value="needs_review">Needs a look</SelectItem>
+              <SelectItem value="staff_not_found">Staff not found</SelectItem>
+            </SelectContent>
+          </Select>
+          <IconAction
+            label="How the figures are worked out"
+            icon={Info}
+            tone="neutral"
+            tooltip="Sheet hours are compared with imported shifts for the same staff member and month. Difference = sheet minus recorded hours (accepted differences are not counted). Pay = matched rows + the actual hours entered when accepting, × rate. * = rows still to look at are not included yet. Hover a row to see its file and upload time."
+          />
+        </FilterBar>
 
-      <Panel>
-        <PanelHeader
-          title="Uploaded sheets"
-          description={`${total} sheet${total === 1 ? "" : "s"}${search || status !== ALL ? " match" : ""}`}
-          actions={
-            <FilterBar inline>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-                <Input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  aria-label="Search timesheets by staff or file name"
-                  placeholder="Name or file"
-                  className="h-9 w-48 pl-8"
-                />
-              </div>
-              <Select
-                value={status}
-                onValueChange={(v) => {
-                  setStatus(v);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="h-9 w-44" aria-label="Filter timesheets by status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>All statuses</SelectItem>
-                  <SelectItem value="ready">All matching</SelectItem>
-                  <SelectItem value="needs_review">Needs a look</SelectItem>
-                  <SelectItem value="staff_not_found">Staff not found</SelectItem>
-                </SelectContent>
-              </Select>
-            </FilterBar>
-          }
-        />
-        {listQ.isLoading ? (
-          <SkeletonRows rows={5} />
-        ) : listQ.isError ? (
-          <EmptyState
-            title="The sheets could not be loaded"
-            description={errorMessage(listQ.error, "Please try again.")}
-          />
-        ) : items.length === 0 ? (
-          <EmptyState
-            title={(sum?.total ?? 0) === 0 ? "No sheets yet" : "No sheets match"}
-            description={
-              (sum?.total ?? 0) === 0
-                ? "Upload the Excel or CSV timesheets your staff sent."
-                : "Try a different search or status."
-            }
-            {...((sum?.total ?? 0) === 0 && canCreate && !locked
-              ? {
-                  action: (
-                    <Button size="sm" onClick={() => setUploadOpen(true)}>
-                      <Upload className="size-4" /> Upload first timesheet
-                    </Button>
-                  ),
-                }
-              : {})}
-          />
-        ) : (
-          <>
+        <div className="lf-tsg-scroll">
+          {listQ.isLoading ? (
+            <SkeletonRows rows={8} />
+          ) : listQ.isError ? (
+            <EmptyState
+              title="The sheets could not be loaded"
+              description={errorMessage(listQ.error, "Please try again.")}
+            />
+          ) : items.length === 0 ? (
+            <EmptyState
+              title={(sum?.total ?? 0) === 0 ? "No sheets yet" : "No sheets match"}
+              description={
+                (sum?.total ?? 0) === 0
+                  ? "Upload the Excel or CSV timesheets your staff sent."
+                  : "Try a different search or status."
+              }
+              {...((sum?.total ?? 0) === 0 && canCreate && !locked
+                ? {
+                    action: (
+                      <Button size="sm" onClick={() => setUploadOpen(true)}>
+                        <Upload className="size-4" /> Upload first timesheet
+                      </Button>
+                    ),
+                  }
+                : {})}
+            />
+          ) : (
             <TimesheetList
               items={items}
               disabled={busy || locked || lockUnknown}
               onOpen={setOpenId}
+              showMonth={activeMonth === ALL}
+              focusId={focusId}
               {...(canDelete ? { onDelete: setDeleteTarget } : {})}
             />
-            {pages > 1 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-[13px] text-muted-foreground">
-                <span>
-                  Page {page} of {pages}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    <ChevronLeft className="size-4" /> Previous
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={page >= pages}
-                    onClick={() => setPage((p) => Math.min(pages, p + 1))}
-                  >
-                    Next <ChevronRight className="size-4" />
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </>
-        )}
+          )}
+        </div>
+
+        {total > 0 ? (
+          <Pager
+            page={page}
+            pages={pages}
+            total={total}
+            pageSize={PAGE_SIZE}
+            onPage={(n) => setPage(Math.min(pages, Math.max(1, n)))}
+          />
+        ) : null}
       </Panel>
 
       {deleteDialog}
@@ -818,52 +889,67 @@ function TimesheetsPageContent() {
   );
 }
 
-/** The month in four steps, so it is always clear what is left before it can be locked. */
-function MonthChecklist({
-  uploaded,
-  notFound,
-  needsReview,
-  ready,
-  locked,
+/** Compact pager under the grid: range, previous / next and a "go to page" box. */
+function Pager({
+  page,
+  pages,
+  total,
+  pageSize,
+  onPage,
 }: {
-  uploaded: number;
-  notFound: number;
-  needsReview: number;
-  ready: number;
-  locked: boolean;
+  page: number;
+  pages: number;
+  total: number;
+  pageSize: number;
+  onPage: (n: number) => void;
 }) {
-  const steps = [
-    { done: uploaded > 0, label: `${uploaded} sheet${uploaded === 1 ? "" : "s"} uploaded` },
-    {
-      done: notFound === 0,
-      label: notFound === 0 ? "Every person found in Staff" : `${notFound} to find in Staff`,
-    },
-    {
-      done: needsReview === 0 && notFound === 0,
-      label:
-        needsReview === 0
-          ? "No differences left to review"
-          : `${needsReview} with differences to review or accept`,
-    },
-    { done: locked, label: locked ? "Month locked" : `${ready} of ${uploaded} ready to lock` },
-  ];
+  const [draft, setDraft] = useState(String(page));
+  useEffect(() => setDraft(String(page)), [page]);
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  const go = () => {
+    const n = Number.parseInt(draft, 10);
+    if (Number.isFinite(n)) onPage(n);
+    else setDraft(String(page));
+  };
   return (
-    <ol
-      aria-label="Steps for this month"
-      className="lf-ts-steps flex flex-wrap gap-x-6 gap-y-2 rounded-lg border border-border bg-white/[0.04] px-4 py-3 text-sm"
-    >
-      {steps.map((step) => (
-        <li key={step.label} data-done={step.done} className="lf-ts-step flex items-center gap-2">
-          {step.done ? (
-            <CheckCircle2 className="size-4 text-success" aria-label="Done" />
-          ) : (
-            <Circle className="size-4 text-muted-foreground" aria-label="To do" />
-          )}
-          <span className={step.done ? "text-foreground" : "text-muted-foreground"}>
-            {step.label}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <div className="lf-tsg-pager">
+      <span className="num">
+        {from.toLocaleString("en-GB")}–{to.toLocaleString("en-GB")} of{" "}
+        {total.toLocaleString("en-GB")}
+      </span>
+      {pages > 1 ? (
+        <div className="lf-tsg-pager-btns">
+          <IconAction
+            label="Previous page"
+            icon={ChevronLeft}
+            tone="neutral"
+            disabled={page <= 1}
+            onClick={() => onPage(page - 1)}
+          />
+          <label className="lf-tsg-goto">
+            Page
+            <input
+              inputMode="numeric"
+              aria-label="Go to page"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))}
+              onBlur={go}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") go();
+              }}
+            />
+            of {pages.toLocaleString("en-GB")}
+          </label>
+          <IconAction
+            label="Next page"
+            icon={ChevronRight}
+            tone="neutral"
+            disabled={page >= pages}
+            onClick={() => onPage(page + 1)}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }
