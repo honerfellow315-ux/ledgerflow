@@ -17,17 +17,17 @@ export function TrendBars({
       <div
         role="img"
         aria-label={`Billed and received per month: ${data.map((d) => `${d.label} billed ${money0(d.billed)}, received ${money0(d.received)}`).join("; ")}`}
-        className="flex h-44 items-end gap-3 border-b border-border px-1"
+        className="lf-chart-plot flex h-44 items-end gap-3 border-b border-border px-1"
       >
         {data.map((d) => (
           <div key={d.label} className="flex h-full flex-1 items-end justify-center gap-1">
             <div
-              className="w-full max-w-5 rounded-t bg-primary"
+              className="lf-bar lf-bar-billed w-full max-w-5 rounded-t"
               style={{ height: `${pct(d.billed)}%` }}
               title={`Billed ${money0(d.billed)}`}
             />
             <div
-              className="w-full max-w-5 rounded-t bg-success"
+              className="lf-bar lf-bar-received w-full max-w-5 rounded-t"
               style={{ height: `${pct(d.received)}%` }}
               title={`Received ${money0(d.received)}`}
             />
@@ -43,10 +43,10 @@ export function TrendBars({
       </div>
       <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-primary" /> Billed
+          <span className="lf-bar-billed size-2.5 rounded-full" /> Billed
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-success" /> Received
+          <span className="lf-bar-received size-2.5 rounded-full" /> Received
         </span>
       </div>
     </div>

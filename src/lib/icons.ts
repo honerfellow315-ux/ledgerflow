@@ -38,6 +38,7 @@ export {
   Copy,
   Download,
   Eye,
+  EyeOff,
   FileMinus,
   FilePlus,
   FileText,

@@ -589,7 +589,7 @@ function TimesheetsPageContent() {
   return (
     <div className="space-y-5">
       {lockControl}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="lf-pagehead flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Timesheet Check</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -604,7 +604,7 @@ function TimesheetsPageContent() {
               setPage(1);
             }}
           >
-            <SelectTrigger className="h-9 w-44" aria-label="Choose the month">
+            <SelectTrigger className="lf-fixed-select h-9 w-44" aria-label="Choose the month">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -649,7 +649,7 @@ function TimesheetsPageContent() {
 
       {progress ? <p className="text-[13px] text-muted-foreground">{progress}</p> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="lf-ts-summary grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <SummaryCard
           label={activeMonth === ALL ? "Sheets" : "Sheets this month"}
           value={String(sum?.total ?? 0)}
@@ -849,10 +849,10 @@ function MonthChecklist({
   return (
     <ol
       aria-label="Steps for this month"
-      className="flex flex-wrap gap-x-6 gap-y-2 rounded-lg border border-border bg-white/[0.04] px-4 py-3 text-sm"
+      className="lf-ts-steps flex flex-wrap gap-x-6 gap-y-2 rounded-lg border border-border bg-white/[0.04] px-4 py-3 text-sm"
     >
       {steps.map((step) => (
-        <li key={step.label} className="flex items-center gap-2">
+        <li key={step.label} data-done={step.done} className="lf-ts-step flex items-center gap-2">
           {step.done ? (
             <CheckCircle2 className="size-4 text-success" aria-label="Done" />
           ) : (

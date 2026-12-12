@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LockKeyhole } from "@/lib/icons";
+import { Eye, EyeOff, FileText, LockKeyhole, ShieldCheck, TrendingUp, Wallet } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +31,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     unwrap(me())
@@ -78,35 +79,80 @@ export function LoginGate({ children }: { children: ReactNode }) {
   if (isAuthenticated) return children;
 
   return (
-    <main className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,1.15fr)_minmax(420px,0.85fr)]">
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-login-panel p-12 text-login-panel-foreground lg:flex xl:p-16">
-        <div
-          className="pointer-events-none absolute -right-32 -top-32 size-96 rounded-full opacity-[0.15] blur-3xl"
-          style={{ background: "radial-gradient(circle, var(--brand-mark), transparent 70%)" }}
-        />
+    <main className="lf-login">
+      <div className="lf-login-bg" aria-hidden="true">
+        <span className="lf-login-aurora lf-login-aurora-a" />
+        <span className="lf-login-aurora lf-login-aurora-b" />
+        <span className="lf-login-grid" />
+      </div>
+
+      <section className="lf-login-hero">
         <Brand />
-        <div className="max-w-xl">
-          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-login-panel-muted">
-            Accounts receivable control
-          </p>
-          <h1 className="max-w-lg text-4xl font-semibold leading-tight tracking-normal xl:text-5xl">
-            Clear oversight of every client account.
-          </h1>
-          <p className="mt-5 max-w-md text-base leading-7 text-login-panel-muted">
+        <div className="lf-login-copy">
+          <p className="lf-login-eyebrow">Accounts receivable control</p>
+          <h1>Clear oversight of every client account.</h1>
+          <p className="lf-login-lead">
             Review invoices, record payments and monitor outstanding balances from one organised
             workspace.
           </p>
+
+          <ul className="lf-login-points">
+            <li>
+              <span>
+                <FileText className="size-4" aria-hidden="true" />
+              </span>
+              Invoices, credit notes and statements in one place
+            </li>
+            <li>
+              <span>
+                <Wallet className="size-4" aria-hidden="true" />
+              </span>
+              Payments matched to what each client still owes
+            </li>
+            <li>
+              <span>
+                <TrendingUp className="size-4" aria-hidden="true" />
+              </span>
+              Margins and overdue money, always up to date
+            </li>
+          </ul>
         </div>
-        <p className="relative text-xs text-login-panel-muted">LedgerFlow Receivables Suite</p>
+
+        {/* Decorative ledger preview (no real figures): gives the page depth. */}
+        <div className="lf-login-preview" aria-hidden="true">
+          <div className="lf-login-preview-top">
+            <i />
+            <i />
+            <i />
+            <b />
+          </div>
+          <div className="lf-login-preview-body">
+            <div className="lf-login-preview-rows">
+              <span style={{ width: "86%" }} />
+              <span style={{ width: "64%" }} />
+              <span style={{ width: "78%" }} />
+              <span style={{ width: "52%" }} />
+            </div>
+            <div className="lf-login-preview-bars">
+              <em style={{ height: "38%" }} />
+              <em style={{ height: "62%" }} />
+              <em style={{ height: "48%" }} />
+              <em style={{ height: "82%" }} />
+              <em style={{ height: "68%" }} />
+              <em style={{ height: "96%" }} />
+            </div>
+          </div>
+        </div>
+        <p className="lf-login-foot">LedgerFlow Receivables Suite</p>
       </section>
 
-      <section className="flex min-h-screen items-center justify-center px-6 py-12 sm:px-10 lg:px-14">
-        <div className="w-full max-w-sm">
-          <div className="mb-10 lg:hidden">
+      <section className="lf-login-side">
+        <div className="lf-login-card">
+          <div className="lf-login-mobile-brand">
             <Brand />
           </div>
-          <div className="mb-8">
-            <span className="mb-5 flex size-10 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
+          <div className="mb-7">
+            <span className="lf-login-lock">
               <LockKeyhole className="size-5" aria-hidden="true" />
             </span>
             <h2 className="text-2xl font-semibold text-foreground">Admin login</h2>
@@ -115,7 +161,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
             </p>
           </div>
 
-          <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+          <form className="space-y-4" onSubmit={handleSubmit} noValidate>
             <div className="space-y-2">
               <Label htmlFor="username">
                 Username <span className="text-destructive">*</span>
@@ -125,6 +171,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
                 name="username"
                 autoComplete="username"
                 autoFocus
+                className="lf-login-input"
                 aria-invalid={Boolean(errors.username)}
                 aria-describedby={errors.username ? "username-error" : undefined}
                 onChange={() =>
@@ -143,17 +190,33 @@ export function LoginGate({ children }: { children: ReactNode }) {
               <Label htmlFor="password">
                 Password <span className="text-destructive">*</span>
               </Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={errors.password ? "password-error" : undefined}
-                onChange={() =>
-                  errors.password && setErrors((e) => ({ ...e, password: undefined }))
-                }
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  className="lf-login-input pr-11"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "password-error" : undefined}
+                  onChange={() =>
+                    errors.password && setErrors((e) => ({ ...e, password: undefined }))
+                  }
+                />
+                <button
+                  type="button"
+                  className="lf-login-eye"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
               <p
                 id="password-error"
                 aria-live="polite"
@@ -167,10 +230,13 @@ export function LoginGate({ children }: { children: ReactNode }) {
                 {formError}
               </p>
             )}
-            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            <Button type="submit" size="lg" className="h-11 w-full" disabled={submitting}>
               {submitting ? "Logging in…" : "Log in"}
             </Button>
           </form>
+          <p className="lf-login-secure">
+            <ShieldCheck className="size-3.5" aria-hidden="true" /> Secure, encrypted session
+          </p>
         </div>
       </section>
     </main>
@@ -180,9 +246,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <span className="flex size-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-mark to-primary text-sm font-bold text-brand-mark-foreground shadow-[0_2px_10px_-2px_oklch(0.2_0.03_258/0.4)]">
-        LF
-      </span>
+      <span className="lf-login-logo">LF</span>
       <div className="leading-tight">
         <p className="text-base font-semibold">LedgerFlow</p>
         <p className="text-[10px] font-medium uppercase tracking-[0.14em] opacity-70">

@@ -125,14 +125,14 @@ function OwnerContent() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="lf-pagehead lf-owner-head flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Owner Overview</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Which clients make you money, who still owes you, and how the week went.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="lf-segment flex flex-wrap items-center gap-2">
           {PERIODS.map((p) => (
             <Button
               key={p.value}
@@ -180,7 +180,7 @@ function OwnerContent() {
           {data.notes.length > 0 && (
             <div
               role="note"
-              className="flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-[13px] text-foreground"
+              className="lf-owner-note flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-[13px] text-foreground"
             >
               <Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
               <ul className="space-y-1">
@@ -191,7 +191,7 @@ function OwnerContent() {
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="lf-owner-summary grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryCard
               label={isMonth ? "Billed, ex VAT" : "Invoiced, ex VAT"}
               value={formatMoney(t.billed)}
@@ -276,7 +276,7 @@ function OwnerContent() {
               }
               actions={
                 <Select value={activeSort} onValueChange={(v) => setSort(v as SortKey)}>
-                  <SelectTrigger className="h-9 w-48">
+                  <SelectTrigger className="lf-fixed-select h-9 w-48">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

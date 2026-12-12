@@ -2690,3 +2690,804 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     }
   }
 }
+
+
+/* ==========================================================================
+   SCREEN-ONLY UI POLISH (look only).
+   Everything below lives inside `@media screen` and is scoped to the app
+   (.lf-main / .lf-login). Print, PDF and export output is NOT touched:
+   no print rule, no document component and no export code is changed here.
+   Blur is kept small and only on a few surfaces (stat cards, hero, login,
+   dialogs) so scrolling stays smooth.
+   ========================================================================== */
+@media screen {
+  :root {
+    --lf-glass-edge: oklch(1 0 0 / 0.16);
+    --lf-glass-fill: linear-gradient(155deg, oklch(1 0 0 / 0.11) 0%, oklch(1 0 0 / 0.025) 55%, oklch(0.75 0.08 185 / 0.04) 100%);
+    --lf-glow: oklch(0.74 0.15 170 / 0.55);
+  }
+
+  /* ---------- Page headings (every route) ---------- */
+  .lf-main h1.text-xl {
+    font-size: clamp(1.25rem, 1.2rem + 0.5vw, 1.6rem);
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    background: linear-gradient(90deg, oklch(0.98 0.01 175) 0%, oklch(0.86 0.07 178) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .lf-main h1.text-xl + p {
+    max-width: 62ch;
+  }
+
+  .lf-pagehead {
+    position: relative;
+    padding-bottom: 0.15rem;
+  }
+
+  /* Selects that must keep a fixed width (not stretch like filter-bar selects). */
+  .lf-main button[role="combobox"].lf-fixed-select {
+    flex: 0 0 auto !important;
+    width: 11rem !important;
+    max-width: 100%;
+    height: 2.25rem !important;
+    border-radius: 999px !important;
+  }
+
+  /* ---------- Panels: brighter glass edge, soft top light ---------- */
+  .lf-main .panel {
+    border-radius: 1.15rem;
+    border-color: oklch(1 0 0 / 0.12);
+    background-color: oklch(0.2 0.032 195 / 0.62);
+    background-image: var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.14),
+      inset 0 0 0 1px oklch(1 0 0 / 0.02),
+      0 18px 44px -26px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel > header {
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.07), oklch(1 0 0 / 0.015));
+    border-bottom-color: oklch(1 0 0 / 0.09);
+  }
+
+  /* ---------- Stat / summary cards: iPhone-style frosted glass ---------- */
+  .lf-main .panel-interactive {
+    border-radius: 1.1rem;
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+    backdrop-filter: blur(10px) saturate(150%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      inset 0 -14px 24px -18px oklch(0 0 0 / 0.5),
+      0 18px 36px -22px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel-interactive::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(120% 70% at 12% -10%, oklch(1 0 0 / 0.16), transparent 60%);
+  }
+
+  .lf-main .panel-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      inset 0 -14px 24px -18px oklch(0 0 0 / 0.5),
+      0 24px 44px -22px oklch(0 0 0 / 0.85);
+  }
+
+  /* Stronger tone backgrounds so each card reads at a glance. */
+  .lf-main .panel-interactive[data-tone="default"] {
+    background-color: oklch(0.3 0.08 250 / 0.38);
+    background-image: linear-gradient(150deg, oklch(0.6 0.16 250 / 0.42) 0%, oklch(0.28 0.07 245 / 0.12) 78%);
+    border-color: oklch(0.72 0.14 250 / 0.42);
+  }
+
+  .lf-main .panel-interactive[data-tone="success"] {
+    background-color: oklch(0.3 0.07 168 / 0.38);
+    background-image: linear-gradient(150deg, oklch(0.62 0.15 165 / 0.4) 0%, oklch(0.28 0.06 175 / 0.12) 78%);
+    border-color: oklch(0.78 0.15 165 / 0.42);
+  }
+
+  .lf-main .panel-interactive[data-tone="warning"] {
+    background-color: oklch(0.34 0.07 80 / 0.38);
+    background-image: linear-gradient(150deg, oklch(0.72 0.15 78 / 0.38) 0%, oklch(0.32 0.06 78 / 0.1) 78%);
+    border-color: oklch(0.84 0.14 82 / 0.4);
+  }
+
+  .lf-main .panel-interactive[data-tone="danger"] {
+    background-color: oklch(0.3 0.09 25 / 0.4);
+    background-image: linear-gradient(150deg, oklch(0.6 0.2 25 / 0.42) 0%, oklch(0.27 0.08 25 / 0.12) 78%);
+    border-color: oklch(0.72 0.19 25 / 0.44);
+  }
+
+  /* ---------- Status pills: small glass capsules ---------- */
+  .lf-main span.rounded-full.border[class*="-soft"] {
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18);
+    letter-spacing: 0.01em;
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-success-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.8 0.15 165 / 0.2), oklch(0.8 0.15 165 / 0.05));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-warning-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.85 0.14 82 / 0.22), oklch(0.85 0.14 82 / 0.05));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-danger-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.7 0.2 25 / 0.24), oklch(0.7 0.2 25 / 0.05));
+  }
+
+  /* ---------- Tables: calmer rows, clearer header ---------- */
+  .lf-main table tbody tr {
+    border-color: oklch(1 0 0 / 0.06);
+  }
+
+  .lf-main table tbody tr:nth-child(even) {
+    background-color: oklch(1 0 0 / 0.012);
+  }
+
+  .lf-main table thead th {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 650;
+  }
+
+  /* ==========================================================================
+     TIMESHEET CHECK (list + sheet detail)
+     ========================================================================== */
+
+  /* Summary cards: tighter, equal height, clear number. */
+  .lf-ts-summary .lf-stat,
+  .lf-ts-summary .panel-interactive {
+    min-height: 6.2rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .lf-ts-summary .panel-interactive .num {
+    font-size: clamp(1.15rem, 1.1rem + 0.5vw, 1.5rem);
+    font-weight: 650;
+  }
+
+  /* Month checklist -> a row of step chips. */
+  .lf-ts-steps {
+    gap: 0.5rem;
+    padding: 0.55rem;
+    border-radius: 1rem;
+    border-color: oklch(1 0 0 / 0.1);
+    background-color: oklch(1 0 0 / 0.03);
+    background-image: var(--lf-glass-fill);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
+  }
+
+  .lf-ts-step {
+    gap: 0.5rem;
+    padding: 0.4rem 0.8rem 0.4rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid oklch(1 0 0 / 0.1);
+    background: oklch(1 0 0 / 0.04);
+    font-size: 0.8rem;
+  }
+
+  .lf-ts-step[data-done="true"] {
+    border-color: oklch(0.78 0.15 165 / 0.4);
+    background-image: linear-gradient(180deg, oklch(0.8 0.15 165 / 0.2), oklch(0.8 0.15 165 / 0.06));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16);
+  }
+
+  /* Explanation strip above the list. */
+  .lf-ts-note {
+    position: relative;
+    margin: 0.75rem;
+    padding: 0.7rem 0.9rem 0.7rem 1.1rem;
+    border: 1px solid oklch(0.72 0.13 235 / 0.25);
+    border-radius: 0.85rem;
+    background: linear-gradient(90deg, oklch(0.6 0.14 235 / 0.14), oklch(0.6 0.14 235 / 0.03));
+    line-height: 1.55;
+  }
+
+  .lf-ts-note::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.6rem;
+    bottom: 0.6rem;
+    width: 3px;
+    border-radius: 999px;
+    background: oklch(0.72 0.14 235);
+  }
+
+  /* Initials avatar. */
+  .lf-ts-avatar {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 2.3rem;
+    height: 2.3rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: oklch(0.14 0.04 195);
+    background-image: linear-gradient(160deg, oklch(0.86 0.13 170), oklch(0.66 0.14 178));
+    border: 1px solid oklch(1 0 0 / 0.4);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.55),
+      0 6px 14px -6px oklch(0.74 0.15 170 / 0.6);
+  }
+
+  /* Mobile cards. */
+  .lf-ts-cards {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.25rem 0.75rem 0.9rem;
+  }
+
+  .lf-ts-card {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid oklch(1 0 0 / 0.12);
+    border-radius: 1.05rem;
+    background-color: oklch(0.24 0.035 195 / 0.55);
+    background-image: var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.14),
+      0 14px 28px -20px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-ts-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: oklch(0.78 0.15 165);
+  }
+
+  .lf-ts-card[data-status="needs_review"]::before {
+    background: oklch(0.84 0.15 82);
+  }
+
+  .lf-ts-card[data-status="staff_not_found"]::before {
+    background: oklch(0.68 0.2 25);
+  }
+
+  .lf-ts-stats {
+    border: 1px solid oklch(1 0 0 / 0.08);
+    background-color: oklch(0 0 0 / 0.18);
+    border-radius: 0.8rem;
+  }
+
+  .lf-ts-stats dt {
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .lf-ts-stats dd {
+    font-size: 0.92rem;
+  }
+
+  /* Desktop table: spacious rows with a coloured status edge. */
+  .lf-ts-table thead tr {
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.07), oklch(1 0 0 / 0.02));
+  }
+
+  .lf-ts-table tbody td {
+    padding-block: 0.95rem;
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row > td:first-child {
+    box-shadow: inset 3px 0 0 oklch(0.78 0.15 165 / 0.9);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="needs_review"] > td:first-child {
+    box-shadow: inset 3px 0 0 oklch(0.84 0.15 82 / 0.95);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="staff_not_found"] > td:first-child {
+    box-shadow: inset 3px 0 0 oklch(0.68 0.2 25 / 0.95);
+  }
+
+  .lf-ts-row:hover {
+    background-color: oklch(0.75 0.08 178 / 0.07) !important;
+  }
+
+  /* ==========================================================================
+     OWNER OVERVIEW
+     ========================================================================== */
+  .lf-owner-head {
+    padding: 0.2rem 0 0.35rem;
+  }
+
+  .lf-owner-summary .panel-interactive {
+    min-height: 7.2rem;
+    padding: 1rem 1.1rem;
+  }
+
+  .lf-owner-summary .panel-interactive .num {
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.65rem);
+    font-weight: 650;
+  }
+
+  .lf-owner-note {
+    border-radius: 1rem;
+    background-image: linear-gradient(90deg, oklch(0.82 0.14 82 / 0.16), oklch(0.82 0.14 82 / 0.04));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
+  }
+
+  /* Billed / received bars: liquid columns with a soft glow. */
+  .lf-chart-plot {
+    background-image:
+      repeating-linear-gradient(to top, transparent 0, transparent calc(25% - 1px), oklch(1 0 0 / 0.07) calc(25% - 1px), oklch(1 0 0 / 0.07) 25%);
+    border-bottom-color: oklch(1 0 0 / 0.18);
+    padding-inline: 0.25rem;
+  }
+
+  .lf-bar {
+    border-top-left-radius: 0.5rem;
+    border-top-right-radius: 0.5rem;
+    border: 1px solid oklch(1 0 0 / 0.28);
+    border-bottom: 0;
+    transition:
+      filter 0.2s ease,
+      transform 0.2s ease;
+    transform-origin: bottom;
+  }
+
+  .lf-bar:hover {
+    filter: brightness(1.15);
+    transform: scaleY(1.02);
+  }
+
+  .lf-bar-billed {
+    background-image: linear-gradient(180deg, oklch(0.86 0.14 170), oklch(0.62 0.14 178));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.5),
+      0 0 18px -4px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  .lf-bar-received {
+    background-image: linear-gradient(180deg, oklch(0.82 0.14 245), oklch(0.58 0.16 250));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.5),
+      0 0 18px -4px oklch(0.68 0.16 250 / 0.7);
+  }
+
+  span.lf-bar-billed,
+  span.lf-bar-received {
+    display: inline-block;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Progress tracks (ageing + margin bars). */
+  .lf-main div.h-1\.5.rounded-full.bg-muted {
+    height: 0.5rem;
+    background-color: oklch(1 0 0 / 0.07);
+    box-shadow: inset 0 1px 2px oklch(0 0 0 / 0.45);
+  }
+
+  .lf-main div.h-1\.5.rounded-full.bg-muted > div {
+    height: 100%;
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.35), oklch(1 0 0 / 0) 70%);
+    box-shadow: 0 0 12px -2px currentColor;
+  }
+
+  /* ==========================================================================
+     DASHBOARD HERO
+     ========================================================================== */
+  .lf-main .panel:has(> .lf-hero) {
+    border-color: oklch(0.8 0.12 175 / 0.3);
+    background-color: oklch(0.22 0.04 192 / 0.7);
+    background-image:
+      radial-gradient(60% 140% at 100% 0%, oklch(0.62 0.14 175 / 0.4), transparent 62%),
+      radial-gradient(45% 120% at 0% 100%, oklch(0.5 0.12 235 / 0.28), transparent 65%),
+      var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.2),
+      0 26px 60px -30px oklch(0.74 0.15 170 / 0.45);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+  }
+
+  .lf-main .panel:has(> .lf-hero)::after {
+    content: "";
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    bottom: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, oklch(0.86 0.14 172 / 0.9), transparent);
+    background-size: 200% 100%;
+    animation: lf-sheen 6s linear infinite;
+  }
+
+  .lf-hero h2 {
+    background: linear-gradient(90deg, oklch(0.99 0.01 175), oklch(0.84 0.1 176));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  @keyframes lf-sheen {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  /* ==========================================================================
+     LOGIN
+     ========================================================================== */
+  .lf-login {
+    position: relative;
+    display: grid;
+    min-height: 100vh;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    background-color: oklch(0.14 0.025 200);
+    color: var(--foreground);
+  }
+
+  .lf-login-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(70% 60% at 0% 0%, oklch(0.34 0.08 178 / 0.65), transparent 65%),
+      radial-gradient(60% 55% at 100% 100%, oklch(0.3 0.08 235 / 0.5), transparent 65%),
+      linear-gradient(165deg, oklch(0.18 0.03 195), oklch(0.12 0.022 208));
+  }
+
+  .lf-login-aurora {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(70px);
+    opacity: 0.55;
+    will-change: transform;
+  }
+
+  .lf-login-aurora-a {
+    width: 34rem;
+    height: 34rem;
+    left: -8rem;
+    top: -10rem;
+    background: radial-gradient(circle, oklch(0.74 0.15 170 / 0.55), transparent 68%);
+    animation: lf-drift-a 22s ease-in-out infinite alternate;
+  }
+
+  .lf-login-aurora-b {
+    width: 30rem;
+    height: 30rem;
+    right: -6rem;
+    bottom: -8rem;
+    background: radial-gradient(circle, oklch(0.66 0.16 245 / 0.5), transparent 68%);
+    animation: lf-drift-b 26s ease-in-out infinite alternate;
+  }
+
+  .lf-login-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(oklch(1 0 0 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(1 0 0 / 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
+  }
+
+  @keyframes lf-drift-a {
+    to {
+      transform: translate3d(6rem, 4rem, 0) scale(1.1);
+    }
+  }
+
+  @keyframes lf-drift-b {
+    to {
+      transform: translate3d(-5rem, -3rem, 0) scale(1.08);
+    }
+  }
+
+  .lf-login-hero {
+    position: relative;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 3rem;
+  }
+
+  .lf-login-copy {
+    max-width: 34rem;
+  }
+
+  .lf-login-eyebrow {
+    margin-bottom: 1rem;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: oklch(0.82 0.1 175);
+  }
+
+  .lf-login-copy h1 {
+    font-size: clamp(2.2rem, 1.4rem + 2vw, 3.2rem);
+    font-weight: 650;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    background: linear-gradient(180deg, oklch(1 0 0), oklch(0.8 0.06 185));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .lf-login-lead {
+    margin-top: 1.1rem;
+    max-width: 28rem;
+    font-size: 1rem;
+    line-height: 1.7;
+    color: var(--login-panel-muted);
+  }
+
+  .lf-login-points {
+    display: grid;
+    gap: 0.7rem;
+    margin-top: 1.8rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  .lf-login-points li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+    color: oklch(0.9 0.015 185);
+  }
+
+  .lf-login-points li > span {
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.7rem;
+    color: oklch(0.86 0.12 172);
+    border: 1px solid oklch(1 0 0 / 0.14);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.14), oklch(1 0 0 / 0.03));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2);
+  }
+
+  /* Decorative ledger preview: glass window with abstract rows and bars. */
+  .lf-login-preview {
+    width: min(100%, 25rem);
+    border: 1px solid oklch(1 0 0 / 0.16);
+    border-radius: 1.2rem;
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.03));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      0 30px 60px -30px oklch(0 0 0 / 0.8);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    backdrop-filter: blur(14px) saturate(150%);
+    transform: rotate(-1.5deg);
+  }
+
+  .lf-login-preview-top {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid oklch(1 0 0 / 0.09);
+  }
+
+  .lf-login-preview-top i {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: oklch(1 0 0 / 0.22);
+  }
+
+  .lf-login-preview-top b {
+    margin-left: auto;
+    width: 3.2rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: oklch(0.78 0.15 170 / 0.65);
+  }
+
+  .lf-login-preview-body {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 1rem;
+    align-items: end;
+    padding: 1rem;
+  }
+
+  .lf-login-preview-rows {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .lf-login-preview-rows span {
+    display: block;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: oklch(1 0 0 / 0.14);
+  }
+
+  .lf-login-preview-bars {
+    display: flex;
+    height: 5rem;
+    align-items: flex-end;
+    gap: 0.3rem;
+  }
+
+  .lf-login-preview-bars em {
+    flex: 1;
+    border-radius: 0.3rem 0.3rem 0 0;
+    background-image: linear-gradient(180deg, oklch(0.84 0.14 170), oklch(0.6 0.14 178 / 0.7));
+    box-shadow: 0 0 14px -4px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  .lf-login-foot {
+    font-size: 0.72rem;
+    color: var(--login-panel-muted);
+  }
+
+  .lf-login-side {
+    position: relative;
+    display: flex;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.25rem;
+  }
+
+  .lf-login-card {
+    width: 100%;
+    max-width: 25rem;
+    padding: 2rem 1.75rem;
+    border: 1px solid oklch(1 0 0 / 0.16);
+    border-radius: 1.6rem;
+    background-color: oklch(0.2 0.03 195 / 0.55);
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.12), oklch(1 0 0 / 0.025) 60%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.24),
+      0 40px 90px -35px oklch(0 0 0 / 0.85),
+      0 0 0 1px oklch(0 0 0 / 0.2);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+  }
+
+  .lf-login-mobile-brand {
+    margin-bottom: 1.8rem;
+  }
+
+  .lf-login-lock {
+    display: inline-flex;
+    width: 2.8rem;
+    height: 2.8rem;
+    margin-bottom: 1.1rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.95rem;
+    color: oklch(0.86 0.13 172);
+    border: 1px solid oklch(0.78 0.14 170 / 0.4);
+    background-image: linear-gradient(180deg, oklch(0.78 0.15 170 / 0.28), oklch(0.78 0.15 170 / 0.08));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 10px 24px -10px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  .lf-login-input {
+    height: 2.75rem !important;
+    border-radius: 0.9rem !important;
+    font-size: 0.9rem !important;
+  }
+
+  .lf-login-eye {
+    position: absolute;
+    top: 50%;
+    right: 0.4rem;
+    display: inline-flex;
+    width: 2rem;
+    height: 2rem;
+    transform: translateY(-50%);
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.6rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .lf-login-eye:hover {
+    color: var(--foreground);
+    background-color: oklch(1 0 0 / 0.08);
+  }
+
+  .lf-login-secure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 1.25rem;
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+
+  .lf-login-logo {
+    display: inline-flex;
+    width: 2.4rem;
+    height: 2.4rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.8rem;
+    font-size: 0.85rem;
+    font-weight: 750;
+    color: oklch(0.14 0.04 195);
+    border: 1px solid oklch(1 0 0 / 0.4);
+    background-image: linear-gradient(160deg, oklch(0.88 0.13 170), oklch(0.64 0.14 178));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.6),
+      0 10px 22px -8px oklch(0.74 0.15 170 / 0.7);
+  }
+
+  @media (min-width: 1024px) {
+    .lf-login {
+      grid-template-columns: minmax(0, 1.15fr) minmax(26rem, 0.85fr);
+    }
+
+    .lf-login-hero {
+      display: flex;
+    }
+
+    .lf-login-mobile-brand {
+      display: none;
+    }
+
+    .lf-login-card {
+      padding: 2.4rem 2.1rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-login-aurora,
+    .lf-main .panel:has(> .lf-hero)::after {
+      animation: none;
+    }
+  }
+
+  /* ---------- Small screens ---------- */
+  @media (max-width: 639px) {
+    .lf-main .panel {
+      border-radius: 1rem;
+    }
+
+    .lf-ts-steps {
+      gap: 0.4rem;
+    }
+
+    .lf-ts-step {
+      width: 100%;
+    }
+  }
+}

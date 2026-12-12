@@ -157,7 +157,7 @@ export function SheetCheckPanel({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="lf-pagehead flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 max-w-full items-start gap-3">
           <Button variant="outline" size="icon" aria-label="Back to all sheets" onClick={onBack}>
             <ArrowLeft className="size-4" />
@@ -377,7 +377,7 @@ export function SheetCheckPanel({
         </Notice>
       ) : null}
 
-      <div className="-mx-1 grid gap-3 px-1 py-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="lf-ts-summary -mx-1 grid gap-3 px-1 py-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <SummaryCard label="Hours on the sheet" value={fmtHours(t.sheetHours)} />
         <SummaryCard
           label="Hours in our records"
