@@ -15,6 +15,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
+import { ExportMenu } from "@/components/app/ExportMenu";
 import { Download } from "@/lib/icons";
 import { downloadXlsx } from "@/lib/ledger/excel";
 import {
@@ -492,14 +493,15 @@ function ReportsPageContent() {
           title="Invoices"
           description={`${invoiceViewsWithCredit.length} invoices matching these filters`}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={exportInvoices}
-              disabled={invoiceViewsWithCredit.length === 0}
-            >
-              <Download className="size-4" /> Export to Excel
-            </Button>
+            <ExportMenu
+              items={[
+                {
+                  label: "Export to Excel",
+                  onSelect: exportInvoices,
+                  disabled: invoiceViewsWithCredit.length === 0,
+                },
+              ]}
+            />
           }
         />
         {!invoiceViewsWithCredit.length ? (
@@ -553,14 +555,15 @@ function ReportsPageContent() {
           title="Outstanding Receivables"
           description={`${outstanding.length} invoices with a balance due, oldest due date first`}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={exportOutstanding}
-              disabled={outstanding.length === 0}
-            >
-              <Download className="size-4" /> Export to Excel
-            </Button>
+            <ExportMenu
+              items={[
+                {
+                  label: "Export to Excel",
+                  onSelect: exportOutstanding,
+                  disabled: outstanding.length === 0,
+                },
+              ]}
+            />
           }
         />
         {outstanding.length === 0 ? (
@@ -613,14 +616,15 @@ function ReportsPageContent() {
           description="Running balance for the selected client, including the opening balance before From"
           actions={
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportStatement}
-                disabled={statement.length === 0}
-              >
-                <Download className="size-4" /> Export to Excel
-              </Button>
+              <ExportMenu
+                items={[
+                  {
+                    label: "Export to Excel",
+                    onSelect: exportStatement,
+                    disabled: statement.length === 0,
+                  },
+                ]}
+              />
               <Select value={statementClient} onValueChange={setStatementClient}>
                 <SelectTrigger className="h-8 w-56 text-[13px]">
                   <SelectValue placeholder="Select client" />
@@ -679,14 +683,15 @@ function ReportsPageContent() {
           title="Payment History"
           description={`${paymentHistory.length} payments matching these filters`}
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={exportPayments}
-              disabled={paymentHistory.length === 0}
-            >
-              <Download className="size-4" /> Export to Excel
-            </Button>
+            <ExportMenu
+              items={[
+                {
+                  label: "Export to Excel",
+                  onSelect: exportPayments,
+                  disabled: paymentHistory.length === 0,
+                },
+              ]}
+            />
           }
         />
         {paymentHistory.length === 0 ? (
@@ -728,14 +733,15 @@ function ReportsPageContent() {
           title="Invoice Summary"
           description="Totals for invoices matching these filters"
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={exportSummary}
-              disabled={invoiceViews.length === 0}
-            >
-              <Download className="size-4" /> Export to Excel
-            </Button>
+            <ExportMenu
+              items={[
+                {
+                  label: "Export to Excel",
+                  onSelect: exportSummary,
+                  disabled: invoiceViews.length === 0,
+                },
+              ]}
+            />
           }
         />
         <TableWrap>

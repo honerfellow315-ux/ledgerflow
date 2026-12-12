@@ -7,6 +7,7 @@ import {
   Building2,
   Download,
   FileSpreadsheet,
+  FileText,
   ListChecks,
   Lock,
   Plus,
@@ -20,6 +21,7 @@ import {
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
@@ -34,6 +36,7 @@ import { CompaniesDialog } from "@/components/app/salary/CompaniesDialog";
 import { UnmatchedDialog } from "@/components/app/salary/UnmatchedDialog";
 import { CheckBadge, PayStatusBadge, PeriodStatusBadge } from "@/components/app/salary/badges";
 import { Button } from "@/components/ui/button";
+import { ExportMenu } from "@/components/app/ExportMenu";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -326,23 +329,28 @@ function SalaryPageContent() {
               <Button variant="outline" size="sm" onClick={() => setShowChecks(true)}>
                 <ListChecks className="size-4" /> Check data
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  exportSalarySheet(sheet.period.month, filtered, companies).catch((e) =>
-                    toast.error(errorMessage(e, "Export failed.")),
-                  )
-                }
-                disabled={filtered.length === 0}
-              >
-                <Download className="size-4" /> Export Excel{filtersOn ? " (filtered)" : ""}
-              </Button>
-              {canExportReport ? (
-                <Button variant="outline" size="sm" onClick={() => setShowReport(true)}>
-                  <FileSpreadsheet className="size-4" /> Export payroll report
-                </Button>
-              ) : null}
+              <ExportMenu
+                items={[
+                  {
+                    label: `Export Excel${filtersOn ? " (filtered)" : ""}`,
+                    icon: FileSpreadsheet,
+                    onSelect: () =>
+                      exportSalarySheet(sheet.period.month, filtered, companies).catch((e) =>
+                        toast.error(errorMessage(e, "Export failed.")),
+                      ),
+                    disabled: filtered.length === 0,
+                  },
+                  ...(canExportReport
+                    ? [
+                        {
+                          label: "Export payroll report",
+                          icon: FileText,
+                          onSelect: () => setShowReport(true),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
               {next && canAdvance ? (
                 <Button
                   size="sm"
@@ -426,7 +434,7 @@ function SalaryPageContent() {
               title="Staff salary lines"
               description={`${filtered.length} of ${rows.length} lines${filtersOn ? " (filtered — totals row follows the filter)" : ""}`}
               actions={
-                <div className="flex flex-wrap items-center gap-2">
+                <FilterBar inline>
                   <div className="relative">
                     <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                     <Input
@@ -461,7 +469,7 @@ function SalaryPageContent() {
                     all="All areas"
                     options={areas}
                   />
-                </div>
+                </FilterBar>
               }
             />
             {rows.length === 0 ? (

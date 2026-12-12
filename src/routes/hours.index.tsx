@@ -16,6 +16,8 @@ import {
   round2,
 } from "@/lib/ledger/calc";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { HoursDialog } from "@/components/app/HoursDialog";
@@ -23,6 +25,7 @@ import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { downloadXlsx } from "@/lib/ledger/excel";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -209,9 +212,11 @@ function HoursPageContent() {
           description={`${rows.length} of ${data.hours.length} monthly entries`}
           actions={
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={exportExcel} disabled={rows.length === 0}>
-                <Download className="size-4" /> Export to Excel
-              </Button>
+              <ExportMenu
+                items={[
+                  { label: "Export to Excel", onSelect: exportExcel, disabled: rows.length === 0 },
+                ]}
+              />
               {can("hours", "create") ? (
                 <Button
                   size="sm"
@@ -227,7 +232,7 @@ function HoursPageContent() {
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+        <FilterBar>
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -294,7 +299,7 @@ function HoursPageContent() {
               Clear
             </Button>
           ) : null}
-        </div>
+        </FilterBar>
 
         {rows.length === 0 ? (
           <EmptyState
@@ -381,27 +386,23 @@ function HoursPageContent() {
                     <TD align="right">
                       <div className="flex items-center justify-end gap-1">
                         {can("hours", "edit") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Edit hours entry"
+                          <IconAction
+                            tone="edit"
+                            icon={Pencil}
+                            label="Edit hours entry"
                             onClick={() => {
                               setEditing(h);
                               setFormOpen(true);
                             }}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
+                          />
                         ) : null}
                         {can("hours", "delete") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Delete hours entry"
+                          <IconAction
+                            tone="danger"
+                            icon={Trash2}
+                            label="Delete hours entry"
                             onClick={() => setToDelete(h)}
-                          >
-                            <Trash2 className="size-4 text-destructive" />
-                          </Button>
+                          />
                         ) : null}
                       </div>
                     </TD>

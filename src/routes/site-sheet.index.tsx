@@ -6,10 +6,13 @@ import { Download, Plus, Search, Trash2, Upload } from "@/lib/icons";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -280,14 +283,15 @@ function SiteSheetContent() {
           description={`${rows.length} of ${all.length} rows`}
           actions={
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={all.length === 0}
-                onClick={() => void exportSiteSheet(rows)}
-              >
-                <Download className="size-4" /> Export Excel
-              </Button>
+              <ExportMenu
+                items={[
+                  {
+                    label: "Export Excel",
+                    onSelect: () => void exportSiteSheet(rows),
+                    disabled: all.length === 0,
+                  },
+                ]}
+              />
               {can("siteSheet", "create") ? (
                 <>
                   <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
@@ -309,7 +313,7 @@ function SiteSheetContent() {
           onChange={(e) => void onFile(e.target.files?.[0])}
         />
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+        <FilterBar>
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -324,7 +328,7 @@ function SiteSheetContent() {
               Clear
             </Button>
           ) : null}
-        </div>
+        </FilterBar>
 
         {error ? (
           <EmptyState
@@ -418,14 +422,12 @@ function SiteSheetContent() {
                     </TD>
                     {can("siteSheet", "delete") ? (
                       <TD align="right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Delete row"
+                        <IconAction
+                          tone="danger"
+                          icon={Trash2}
+                          label="Delete row"
                           onClick={() => setToDelete(r)}
-                        >
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
+                        />
                       </TD>
                     ) : null}
                   </TR>

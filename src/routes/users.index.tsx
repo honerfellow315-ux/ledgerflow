@@ -45,6 +45,7 @@ import { SummaryCard } from "@/components/app/SummaryCard";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -231,27 +232,21 @@ function UsersPageContent() {
                     </TD>
                     <TD align="right">
                       <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-7"
-                          aria-label={`Edit ${u.username}`}
+                        <IconAction
+                          tone="edit"
+                          icon={Pencil}
+                          label={`Edit ${u.username}`}
                           onClick={() => {
                             setEditing(u);
                             setDialogOpen(true);
                           }}
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-7 text-destructive"
-                          aria-label={`Delete ${u.username}`}
+                        />
+                        <IconAction
+                          tone="danger"
+                          icon={Trash2}
+                          label={`Delete ${u.username}`}
                           onClick={() => setToDelete(u)}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
+                        />
                       </div>
                     </TD>
                   </TR>

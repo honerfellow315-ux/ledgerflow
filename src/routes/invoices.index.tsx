@@ -27,6 +27,8 @@ import {
   UNASSIGNED_END_CLIENT,
 } from "@/lib/ledger/calc";
 import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Panel";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { InvoiceDialog } from "@/components/app/InvoiceDialog";
@@ -40,6 +42,7 @@ import { downloadXlsx } from "@/lib/ledger/excel";
 import { RequireView } from "@/components/app/RequireView";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -330,14 +333,15 @@ function InvoicesPageContent() {
             description={`${rows.length} of ${invoiceViewsWithCredit.length} invoices`}
             actions={
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={exportExcel}
-                  disabled={rows.length === 0}
-                >
-                  <Download className="size-4" /> Export to Excel
-                </Button>
+                <ExportMenu
+                  items={[
+                    {
+                      label: "Export to Excel",
+                      onSelect: exportExcel,
+                      disabled: rows.length === 0,
+                    },
+                  ]}
+                />
                 {can("invoices", "create") ? (
                   <Button
                     size="sm"
@@ -355,7 +359,7 @@ function InvoicesPageContent() {
             }
           />
 
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+          <FilterBar>
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -475,7 +479,7 @@ function InvoicesPageContent() {
                 Clear
               </Button>
             ) : null}
-          </div>
+          </FilterBar>
 
           {rows.length === 0 ? (
             <EmptyState
@@ -649,79 +653,67 @@ function InvoicesPageContent() {
                       <TD align="right">
                         <div className="flex items-center justify-end gap-1">
                           {can("payments", "create") ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Record payment"
+                            <IconAction
+                              tone="neutral"
+                              icon={Wallet}
+                              label="Record payment"
                               disabled={inv.effectiveOutstanding <= 0.004}
                               onClick={() => setPayFor(inv.id)}
-                            >
-                              <Wallet className="size-4" />
-                            </Button>
+                            />
                           ) : null}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Print / PDF"
+                          <IconAction
+                            tone="neutral"
+                            icon={Printer}
+                            label="Print / PDF"
                             onClick={() => setPrintInvoice(inv)}
-                          >
-                            <Printer className="size-4" />
-                          </Button>
+                          />
                           {can("invoices", "edit") ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Edit invoice"
+                            <IconAction
+                              tone="edit"
+                              icon={Pencil}
+                              label="Edit invoice"
                               onClick={() => {
                                 setEditing(inv);
                                 setDuplicating(null);
                                 setAdditionalFor(null);
                                 setFormOpen(true);
                               }}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
+                            />
                           ) : null}
                           {can("invoices", "create") ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Copy invoice"
+                            <IconAction
+                              tone="neutral"
+                              icon={Copy}
+                              label="Copy invoice"
                               onClick={() => {
                                 setEditing(null);
                                 setDuplicating(inv);
                                 setAdditionalFor(null);
                                 setFormOpen(true);
                               }}
-                            >
-                              <Copy className="size-4" />
-                            </Button>
+                            />
                           ) : null}
                           {can("invoices", "create") ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Create additional invoice"
-                              title="Additional Invoice"
+                            <IconAction
+                              tone="neutral"
+                              icon={FilePlus}
+                              label="Create additional invoice"
+                              tooltip="Additional Invoice"
                               onClick={() => {
                                 setEditing(null);
                                 setDuplicating(null);
                                 setAdditionalFor(inv);
                                 setFormOpen(true);
                               }}
-                            >
-                              <FilePlus className="size-4" />
-                            </Button>
+                            />
                           ) : null}
                           {can("invoices", "delete") ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Delete invoice"
+                            <IconAction
+                              tone="danger"
+                              icon={Trash2}
+                              label="Delete invoice"
                               onClick={() => setToDelete(inv)}
-                            >
-                              <Trash2 className="size-4 text-destructive" />
-                            </Button>
+                            />
                           ) : null}
                         </div>
                       </TD>

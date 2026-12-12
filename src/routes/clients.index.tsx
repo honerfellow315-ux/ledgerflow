@@ -13,6 +13,7 @@ import {
   totalsForClient,
 } from "@/lib/ledger/calc";
 import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { SummaryCard } from "@/components/app/SummaryCard";
@@ -21,6 +22,7 @@ import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { RequireView } from "@/components/app/RequireView";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -133,7 +135,7 @@ function ClientsPageContent() {
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+        <FilterBar>
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -154,7 +156,7 @@ function ClientsPageContent() {
               <SelectItem value="closed">Closed</SelectItem>
             </SelectContent>
           </Select>
-        </div>
+        </FilterBar>
 
         {rows.length === 0 ? (
           <EmptyState
@@ -214,44 +216,35 @@ function ClientsPageContent() {
                     </TD>
                     <TD align="right">
                       <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-7"
-                          aria-label={`View ${client.company}`}
+                        <IconAction
+                          tone="neutral"
+                          icon={Eye}
+                          label={`View ${client.company}`}
                           onClick={() =>
                             navigate({
                               to: "/clients/$clientId",
                               params: { clientId: client.id },
                             })
                           }
-                        >
-                          <Eye className="size-3.5" />
-                        </Button>
+                        />
                         {can("clients", "edit") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-7"
-                            aria-label={`Edit ${client.company}`}
+                          <IconAction
+                            tone="edit"
+                            icon={Pencil}
+                            label={`Edit ${client.company}`}
                             onClick={() => {
                               setEditing(client);
                               setDialogOpen(true);
                             }}
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
+                          />
                         ) : null}
                         {can("clients", "delete") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-7 text-destructive"
-                            aria-label={`Delete ${client.company}`}
+                          <IconAction
+                            tone="danger"
+                            icon={Trash2}
+                            label={`Delete ${client.company}`}
                             onClick={() => setToDelete(client)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
+                          />
                         ) : null}
                       </div>
                     </TD>

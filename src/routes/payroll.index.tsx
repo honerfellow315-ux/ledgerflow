@@ -21,6 +21,8 @@ import {
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
@@ -32,6 +34,7 @@ import { AddStaffDialog } from "@/components/app/payroll/AddStaffDialog";
 import { ImportPayrollDialog } from "@/components/app/payroll/ImportPayrollDialog";
 import { StaffStatusDialog } from "@/components/app/payroll/StaffStatusDialog";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -891,14 +894,15 @@ function PayrollPageContent() {
                   <Upload className="size-4" /> Import Excel
                 </Button>
               ) : null}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportXlsx}
-                disabled={filtered.length === 0}
-              >
-                <Download className="size-4" /> Export Excel{filtersOn ? " (filtered)" : ""}
-              </Button>
+              <ExportMenu
+                items={[
+                  {
+                    label: `Export Excel${filtersOn ? " (filtered)" : ""}`,
+                    onSelect: exportXlsx,
+                    disabled: filtered.length === 0,
+                  },
+                ]}
+              />
               <Button variant="outline" size="sm" onClick={copySnippet}>
                 <Copy className="size-4" /> Copy for Salary Sheet
               </Button>
@@ -1032,7 +1036,7 @@ function PayrollPageContent() {
                   </div>
                 }
               />
-              <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+              <FilterBar className="py-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Columns
                 </span>
@@ -1081,7 +1085,7 @@ function PayrollPageContent() {
                     ? ` (${rows.filter((r) => r.line.comment).length})`
                     : ""}
                 </button>
-              </div>
+              </FilterBar>
 
               {rows.length === 0 ? (
                 <EmptyState
@@ -1284,34 +1288,27 @@ function PayrollPageContent() {
                             )}
                             <TD align="right">
                               <div className="flex justify-end gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  title="Status, rate and active in this company"
+                                <IconAction
+                                  tone="neutral"
+                                  icon={ShieldCheck}
+                                  label="Status, rate and active in this company"
                                   onClick={() => setStatusFor(r.staff.id)}
-                                >
-                                  <ShieldCheck className="size-3.5" />
-                                </Button>
+                                />
                                 {canSeeDetails && can("staff", "edit") ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    title="Edit staff details"
+                                  <IconAction
+                                    tone="edit"
+                                    icon={Pencil}
+                                    label="Edit staff details"
                                     onClick={() => setEditStaffId(r.staff.id)}
-                                  >
-                                    <Pencil className="size-3.5" />
-                                  </Button>
+                                  />
                                 ) : null}
                                 {!locked && can("payroll", "delete") ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-destructive"
-                                    title="Remove from this month"
+                                  <IconAction
+                                    tone="danger"
+                                    icon={Trash2}
+                                    label="Remove from this month"
                                     onClick={() => setRemoveLine(r)}
-                                  >
-                                    <Trash2 className="size-3.5" />
-                                  </Button>
+                                  />
                                 ) : null}
                               </div>
                             </TD>

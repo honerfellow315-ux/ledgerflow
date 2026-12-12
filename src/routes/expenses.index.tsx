@@ -7,11 +7,13 @@ import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { expenseTotal, formatDate, formatMoney, totalsForExpenses } from "@/lib/ledger/calc";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { ExpenseDialog } from "@/components/app/ExpenseDialog";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -108,7 +110,7 @@ function ExpensesPageContent() {
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+        <FilterBar>
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -159,7 +161,7 @@ function ExpensesPageContent() {
               Clear
             </Button>
           ) : null}
-        </div>
+        </FilterBar>
 
         {rows.length === 0 ? (
           <EmptyState
@@ -210,27 +212,23 @@ function ExpensesPageContent() {
                     <TD align="right">
                       <div className="flex items-center justify-end gap-1">
                         {can("expenses", "edit") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Edit expense"
+                          <IconAction
+                            tone="edit"
+                            icon={Pencil}
+                            label="Edit expense"
                             onClick={() => {
                               setEditing(e);
                               setFormOpen(true);
                             }}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
+                          />
                         ) : null}
                         {can("expenses", "delete") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Delete expense"
+                          <IconAction
+                            tone="danger"
+                            icon={Trash2}
+                            label="Delete expense"
                             onClick={() => setToDelete(e)}
-                          >
-                            <Trash2 className="size-4 text-destructive" />
-                          </Button>
+                          />
                         ) : null}
                       </div>
                     </TD>

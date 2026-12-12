@@ -4,6 +4,7 @@ import { AlertTriangle, Building2, Pencil, Plus, Search, Trash2, Users } from "@
 import { toast } from "sonner";
 import { useLedger } from "@/lib/ledger/store";
 import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { CompanyDialog } from "@/components/app/CompanyDialog";
@@ -11,6 +12,7 @@ import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { RequireView } from "@/components/app/RequireView";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import type { Company } from "@/lib/ledger/types";
 
@@ -110,7 +112,7 @@ function CompaniesPageContent() {
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+        <FilterBar>
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -120,7 +122,7 @@ function CompaniesPageContent() {
               className="h-8 pl-8 text-[13px]"
             />
           </div>
-        </div>
+        </FilterBar>
 
         {rows.length === 0 ? (
           <EmptyState
@@ -176,29 +178,23 @@ function CompaniesPageContent() {
                     <TD align="right">
                       <div className="flex justify-end gap-1">
                         {can("companies", "edit") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-7"
-                            aria-label={`Edit ${company.name}`}
+                          <IconAction
+                            tone="edit"
+                            icon={Pencil}
+                            label={`Edit ${company.name}`}
                             onClick={() => {
                               setEditing(company);
                               setDialogOpen(true);
                             }}
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
+                          />
                         ) : null}
                         {can("companies", "delete") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-7 text-destructive"
-                            aria-label={`Delete ${company.name}`}
+                          <IconAction
+                            tone="danger"
+                            icon={Trash2}
+                            label={`Delete ${company.name}`}
                             onClick={() => setToDelete(company)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
+                          />
                         ) : null}
                       </div>
                     </TD>

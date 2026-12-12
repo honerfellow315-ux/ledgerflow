@@ -91,14 +91,29 @@ export function TableWrap({ children }: { children: ReactNode }) {
       setNeedsScroll(el.scrollWidth > el.clientWidth + 1);
     };
 
+    // Measure at most once per frame, and not at all while the sidebar is sliding
+    // (the shell sets data-animating); one measurement follows when it settles.
+    let frame = 0;
+    const schedule = () => {
+      if (document.querySelector('.lf-shell[data-animating="true"]')) return;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
+
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(schedule);
     ro.observe(el);
     if (el.firstElementChild) ro.observe(el.firstElementChild);
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("lf-sidebar-settled", schedule);
     return () => {
+      if (frame) window.cancelAnimationFrame(frame);
       ro.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("lf-sidebar-settled", schedule);
     };
   }, [children]);
 

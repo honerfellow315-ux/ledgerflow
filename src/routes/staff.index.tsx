@@ -4,11 +4,13 @@ import { IdCard, Pencil, Plus, Search, Trash2 } from "@/lib/icons";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { StaffDialog } from "@/components/app/salary/StaffDialog";
 import { DeleteStaffDialog } from "@/components/app/salary/DeleteStaffDialog";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -220,7 +222,7 @@ function StaffPageContent() {
           title="All staff"
           description={`${rows.length} of ${staff.length} shown`}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <FilterBar inline>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                 <Input
@@ -253,7 +255,7 @@ function StaffPageContent() {
                   <SelectItem value="all">Everyone</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </FilterBar>
           }
         />
         {isLoading ? (
@@ -323,18 +325,16 @@ function StaffPageContent() {
                       <div className="flex items-center justify-end gap-3">
                         {canEdit ? <Pencil className="size-3.5 text-muted-foreground" /> : null}
                         {canDelete ? (
-                          <button
-                            type="button"
-                            aria-label={`Delete ${s.name}`}
-                            title="Delete"
+                          <IconAction
+                            tone="danger"
+                            icon={Trash2}
+                            label={`Delete ${s.name}`}
+                            tooltip="Delete"
                             onClick={(e) => {
                               e.stopPropagation();
                               setDel({ ids: [s.id], label: s.name, typing: false });
                             }}
-                            className="rounded p-1 text-muted-foreground transition-colors hover:bg-danger-soft hover:text-destructive"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
+                          />
                         ) : null}
                       </div>
                     </TD>

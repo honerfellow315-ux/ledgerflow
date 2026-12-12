@@ -18,6 +18,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { formatDate } from "@/lib/ledger/calc";
 
 export const Route = createFileRoute("/recycle-bin/")({
@@ -208,17 +209,19 @@ function RecycleBinPageContent() {
                     </TD>
                     <TD align="right">
                       <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
+                        <IconAction
+                          tone="neutral"
+                          icon={RotateCcw}
+                          label="Restore"
                           disabled={restoreMutation.isPending}
                           onClick={() => restoreMutation.mutate(item)}
-                        >
-                          <RotateCcw className="size-4" /> Restore
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setToPurge(item)}>
-                          <Trash2 className="size-4" /> Delete forever
-                        </Button>
+                        />
+                        <IconAction
+                          tone="danger"
+                          icon={Trash2}
+                          label="Delete forever"
+                          onClick={() => setToPurge(item)}
+                        />
                       </div>
                     </TD>
                   </TR>

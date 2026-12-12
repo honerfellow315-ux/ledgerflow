@@ -15,6 +15,8 @@ import {
   round2,
 } from "@/lib/ledger/calc";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { CreditNoteDialog } from "@/components/app/CreditNoteDialog";
@@ -25,6 +27,7 @@ import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { downloadXlsx } from "@/lib/ledger/excel";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -184,14 +187,15 @@ function CreditNotesPageContent() {
             description={`${rows.length} of ${data.creditNotes.length} credit notes`}
             actions={
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={exportExcel}
-                  disabled={rows.length === 0}
-                >
-                  <Download className="size-4" /> Export to Excel
-                </Button>
+                <ExportMenu
+                  items={[
+                    {
+                      label: "Export to Excel",
+                      onSelect: exportExcel,
+                      disabled: rows.length === 0,
+                    },
+                  ]}
+                />
                 {can("creditNotes", "create") ? (
                   <Button
                     size="sm"
@@ -207,7 +211,7 @@ function CreditNotesPageContent() {
             }
           />
 
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+          <FilterBar>
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -254,7 +258,7 @@ function CreditNotesPageContent() {
                 Clear
               </Button>
             ) : null}
-          </div>
+          </FilterBar>
 
           {rows.length === 0 ? (
             <EmptyState
@@ -316,36 +320,30 @@ function CreditNotesPageContent() {
                       </TD>
                       <TD align="right">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Print / PDF"
+                          <IconAction
+                            tone="neutral"
+                            icon={Printer}
+                            label="Print / PDF"
                             onClick={() => setPrintNote(n)}
-                          >
-                            <Printer className="size-4" />
-                          </Button>
+                          />
                           {can("creditNotes", "edit") ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Edit credit note"
+                            <IconAction
+                              tone="edit"
+                              icon={Pencil}
+                              label="Edit credit note"
                               onClick={() => {
                                 setEditing(n);
                                 setFormOpen(true);
                               }}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
+                            />
                           ) : null}
                           {can("creditNotes", "delete") ? (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Delete credit note"
+                            <IconAction
+                              tone="danger"
+                              icon={Trash2}
+                              label="Delete credit note"
                               onClick={() => setToDelete(n)}
-                            >
-                              <Trash2 className="size-4 text-destructive" />
-                            </Button>
+                            />
                           ) : null}
                         </div>
                       </TD>

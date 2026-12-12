@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Pencil, Trash2 } from "@/lib/icons";
+import { IconAction } from "@/components/ui/icon-action";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/ledger/calc";
@@ -234,15 +235,13 @@ export function PayPanel({
                 <span className="flex items-center gap-2">
                   <span className="num font-medium">{formatMoney(p.amount)}</span>
                   {onDeletePayment && !pay.salaryClosed ? (
-                    <button
-                      type="button"
-                      aria-label="Delete payment"
+                    <IconAction
+                      tone="danger"
+                      icon={Trash2}
+                      label="Delete payment"
                       disabled={busy}
-                      className="text-muted-foreground hover:text-destructive"
                       onClick={() => onDeletePayment(p.id)}
-                    >
-                      <Trash2 className="size-4" />
-                    </button>
+                    />
                   ) : null}
                 </span>
               </li>

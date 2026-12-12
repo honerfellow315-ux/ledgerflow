@@ -2,7 +2,7 @@ import { multiCompanyClients, groupStatement } from "@/lib/ledger/statementGroup
 import { GroupedStatement } from "@/components/app/statements/GroupedStatement";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Download, FileText, Printer, Wallet } from "@/lib/icons";
+import { Download, FileSpreadsheet, FileText, Printer, Wallet } from "@/lib/icons";
 import { useLedger } from "@/lib/ledger/store";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
@@ -33,10 +33,12 @@ import { downloadCsv } from "@/lib/ledger/csv";
 import { downloadStatementXlsx } from "@/lib/ledger/statementExcel";
 import { shouldUseSafariPrintLayout } from "@/lib/print-browser";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
+import { ExportMenu } from "@/components/app/ExportMenu";
 import {
   Select,
   SelectContent,
@@ -524,7 +526,7 @@ function StatementsPageContent() {
             title="Statement of Account"
             description="Running balance per client across invoices, payments and credit notes."
           />
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+          <FilterBar className="border-b-0">
             <CompanyClientPicker
               clients={data.clients}
               companies={data.companies}
@@ -595,22 +597,22 @@ function StatementsPageContent() {
               </SelectContent>
             </Select>
             <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportExcel}
-                disabled={visibleRows.length === 0 && outstandingInvoices.length === 0}
-              >
-                <Download className="size-4" /> Export Excel
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportCsv}
-                disabled={visibleRows.length === 0}
-              >
-                <Download className="size-4" /> Export CSV
-              </Button>
+              <ExportMenu
+                items={[
+                  {
+                    label: "Export Excel",
+                    icon: FileSpreadsheet,
+                    onSelect: exportExcel,
+                    disabled: visibleRows.length === 0 && outstandingInvoices.length === 0,
+                  },
+                  {
+                    label: "Export CSV",
+                    icon: FileText,
+                    onSelect: exportCsv,
+                    disabled: visibleRows.length === 0,
+                  },
+                ]}
+              />
               <Button
                 variant="outline"
                 size="sm"
@@ -634,7 +636,7 @@ function StatementsPageContent() {
                 <Printer className="size-4" /> Print / PDF
               </Button>
             </div>
-          </div>
+          </FilterBar>
           {!settings.businessName.trim() ? (
             <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
               Your business details are not set, so printed statements will not show a letterhead.{" "}

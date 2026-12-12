@@ -21,10 +21,10 @@ const buttonVariants = cva(
         link: "lf-btn-link text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-3.5 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
+        default: "h-(--lf-h-form) px-3.5 py-2",
+        sm: "h-(--lf-h-toolbar) rounded-md px-3 text-xs",
         lg: "h-10 rounded-md px-5",
-        icon: "size-8",
+        icon: "size-(--lf-h-toolbar)",
       },
     },
     defaultVariants: {

@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -485,14 +486,12 @@ export function EntryDialog({
                     {p.reference}
                   </span>
                   {!dis ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Delete payment"
+                    <IconAction
+                      tone="danger"
+                      icon={Trash2}
+                      label="Delete payment"
                       onClick={() => removePayment(p.id)}
-                    >
-                      <Trash2 className="size-4 text-destructive" />
-                    </Button>
+                    />
                   ) : null}
                 </li>
               ))}

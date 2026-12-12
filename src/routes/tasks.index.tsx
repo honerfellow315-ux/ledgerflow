@@ -14,6 +14,7 @@ import {
 } from "@/lib/icons";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
@@ -260,7 +261,7 @@ function TasksContent() {
           title="All tasks"
           description={`${total} of ${allCount} shown`}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <FilterBar inline>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                 <Input
@@ -324,7 +325,7 @@ function TasksContent() {
                   Clear
                 </Button>
               ) : null}
-            </div>
+            </FilterBar>
           }
         />
         {rows.length === 0 ? (

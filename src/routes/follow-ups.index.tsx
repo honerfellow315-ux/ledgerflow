@@ -6,6 +6,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Download, Search } fro
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
@@ -190,7 +191,7 @@ function FollowUpsContent() {
           title="Clients"
           description={`${total} of ${sum?.clients ?? 0} shown`}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <FilterBar inline>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                 <Input
@@ -213,7 +214,7 @@ function FollowUpsContent() {
                   Clear
                 </Button>
               ) : null}
-            </div>
+            </FilterBar>
           }
         />
         {listQ.isLoading ? (

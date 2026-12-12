@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import { MAX_EXPENSES } from "@/lib/payroll/types";
 import type { ExpenseDraft } from "@/lib/payroll/expenseDrafts";
@@ -51,14 +52,12 @@ export function ExpensesEditor({
               disabled={disabled}
             />
             {!disabled && (rows.length > 1 || r.amount || r.note) ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove expense ${i + 1}`}
+              <IconAction
+                tone="danger"
+                icon={Trash2}
+                label={`Remove expense ${i + 1}`}
                 onClick={() => remove(i)}
-              >
-                <Trash2 className="size-4 text-destructive" />
-              </Button>
+              />
             ) : (
               <span />
             )}

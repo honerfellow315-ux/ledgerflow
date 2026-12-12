@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -178,7 +178,35 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const shellRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // Left edge of the page content before a toggle, used to play a transform-only slide after it.
+  const slideFrom = useRef<number | null>(null);
+  const settleTimer = useRef<number | undefined>(undefined);
+
+  /** End of the sidebar animation: blur comes back and tables measure once. */
+  const settle = () => {
+    window.clearTimeout(settleTimer.current);
+    const shell = shellRef.current;
+    const content = contentRef.current;
+    if (content) {
+      content.style.transition = "";
+      content.style.transform = "";
+    }
+    if (shell?.hasAttribute("data-animating")) {
+      shell.removeAttribute("data-animating");
+      window.dispatchEvent(new Event("lf-sidebar-settled"));
+    }
+  };
+
   const toggleCollapsed = () => {
+    const content = contentRef.current;
+    const wide = window.matchMedia("(min-width: 1024px)").matches;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (content && wide && !reduce) {
+      slideFrom.current = content.getBoundingClientRect().left;
+      shellRef.current?.setAttribute("data-animating", "true");
+    }
     setCollapsed((prev) => {
       const next = !prev;
       try {
@@ -190,6 +218,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   };
 
+  // After the new layout is in place (one layout pass), slide the content from where it was.
+  useLayoutEffect(() => {
+    const from = slideFrom.current;
+    slideFrom.current = null;
+    const content = contentRef.current;
+    if (from === null || !content) return;
+    const delta = from - content.getBoundingClientRect().left;
+    if (Math.abs(delta) < 1) {
+      settle();
+      return;
+    }
+    content.style.transition = "none";
+    content.style.transform = `translate3d(${delta}px, 0, 0)`;
+    void content.offsetWidth; // commit the starting offset
+    content.style.transition = "";
+    content.style.transform = "";
+    // transitionend is the normal exit; the timer covers an interrupted transition.
+    settleTimer.current = window.setTimeout(settle, 260);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsed]);
+
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+
   const visibleGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => (item.module ? can(item.module, "view") : isAdmin)),
@@ -197,7 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <TooltipProvider delayDuration={80}>
-      <div className="lf-shell" data-collapsed={collapsed ? "true" : "false"}>
+      <div ref={shellRef} className="lf-shell" data-collapsed={collapsed ? "true" : "false"}>
         <aside
           data-collapsed={collapsed ? "true" : "false"}
           data-open={mobileOpen ? "true" : "false"}
@@ -284,7 +335,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {mobileOpen ? <div className="lf-scrim" onClick={() => setMobileOpen(false)} /> : null}
 
-        <div className="app-content lf-content">
+        <div
+          ref={contentRef}
+          className="app-content lf-content"
+          onTransitionEnd={(e) => {
+            if (e.target === e.currentTarget && e.propertyName === "transform") settle();
+          }}
+        >
           <AppHeader title={titleFor(pathname)} onMenu={() => setMobileOpen(true)} />
           <main className="lf-main">{children}</main>
         </div>

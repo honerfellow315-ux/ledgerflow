@@ -13,6 +13,8 @@ import {
   UNASSIGNED_END_CLIENT,
 } from "@/lib/ledger/calc";
 import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Panel";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { PaymentDialog } from "@/components/app/PaymentDialog";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
@@ -21,6 +23,7 @@ import { usePermissions } from "@/lib/ledger/permissions";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { downloadXlsx } from "@/lib/ledger/excel";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -188,14 +191,11 @@ function PaymentsPageContent() {
           description={`${rows.length} of ${data.payments.length} payments`}
           actions={
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={exportExcel}
-                disabled={rows.length === 0}
-              >
-                <Download className="size-4" /> Export to Excel
-              </Button>
+              <ExportMenu
+                items={[
+                  { label: "Export to Excel", onSelect: exportExcel, disabled: rows.length === 0 },
+                ]}
+              />
               {can("payments", "create") ? (
                 <Button
                   size="sm"
@@ -211,7 +211,7 @@ function PaymentsPageContent() {
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+        <FilterBar>
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -320,7 +320,7 @@ function PaymentsPageContent() {
               Clear dates
             </Button>
           ) : null}
-        </div>
+        </FilterBar>
 
         {rows.length === 0 ? (
           <EmptyState
@@ -372,27 +372,23 @@ function PaymentsPageContent() {
                     <TD align="right">
                       <div className="flex justify-end gap-1">
                         {can("payments", "edit") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Edit payment"
+                          <IconAction
+                            tone="edit"
+                            icon={Pencil}
+                            label="Edit payment"
                             onClick={() => {
                               setEditing(payment);
                               setFormOpen(true);
                             }}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
+                          />
                         ) : null}
                         {can("payments", "delete") ? (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Delete payment"
+                          <IconAction
+                            tone="danger"
+                            icon={Trash2}
+                            label="Delete payment"
                             onClick={() => setToDelete(payment)}
-                          >
-                            <Trash2 className="size-4 text-destructive" />
-                          </Button>
+                          />
                         ) : null}
                       </div>
                     </TD>

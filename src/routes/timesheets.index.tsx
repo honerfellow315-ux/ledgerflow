@@ -20,6 +20,7 @@ import {
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import {
@@ -702,7 +703,7 @@ function TimesheetsPageContent() {
           title="Uploaded sheets"
           description={`${total} sheet${total === 1 ? "" : "s"}${search || status !== ALL ? " match" : ""}`}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <FilterBar inline>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                 <Input
@@ -730,7 +731,7 @@ function TimesheetsPageContent() {
                   <SelectItem value="staff_not_found">Staff not found</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </FilterBar>
           }
         />
         {listQ.isLoading ? (

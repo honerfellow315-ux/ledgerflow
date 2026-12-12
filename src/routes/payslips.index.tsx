@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
   Info,
   Search,
   Users,
@@ -15,9 +16,12 @@ import {
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
+import { ExportMenu } from "@/components/app/ExportMenu";
+import { IconAction } from "@/components/ui/icon-action";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
@@ -217,17 +221,22 @@ function PayslipsContent() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            disabled={busy || (sum?.count ?? 0) === 0}
-            onClick={() => void printAll()}
-          >
-            <Download className="size-4" /> Download all
-          </Button>
-          <Button disabled={busy || picked.size === 0} onClick={() => void printSelected()}>
-            <Download className="size-4" /> Download selected
-            {picked.size ? ` (${picked.size})` : ""}
-          </Button>
+          <ExportMenu
+            busy={busy}
+            label="Download"
+            items={[
+              {
+                label: "Download all",
+                onSelect: () => void printAll(),
+                disabled: (sum?.count ?? 0) === 0,
+              },
+              {
+                label: `Download selected${picked.size ? ` (${picked.size})` : ""}`,
+                onSelect: () => void printSelected(),
+                disabled: picked.size === 0,
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -269,7 +278,7 @@ function PayslipsContent() {
           title="Staff payslips"
           description={`${total} of ${sum?.count ?? 0} shown`}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <FilterBar inline>
               <Select
                 value={activeCompany}
                 onValueChange={(v) => {
@@ -315,7 +324,7 @@ function PayslipsContent() {
                   className="h-9 w-40 pl-8"
                 />
               </div>
-            </div>
+            </FilterBar>
           }
         />
         {sheetsQ.isLoading || (activeSheet !== null && listQ.isLoading) ? (
@@ -406,18 +415,19 @@ function PayslipsContent() {
                             className="flex justify-end gap-2"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <Button size="sm" variant="outline" onClick={() => setOpenIndex(i)}>
-                              View
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
+                            <IconAction
+                              tone="neutral"
+                              icon={Eye}
+                              label="View"
+                              onClick={() => setOpenIndex(i)}
+                            />
+                            <IconAction
+                              tone="neutral"
+                              icon={Download}
+                              label={`Download payslip for ${p.name}`}
                               disabled={busy}
-                              aria-label={`Download payslip for ${p.name}`}
                               onClick={() => void printOne(p)}
-                            >
-                              <Download className="size-3.5" />
-                            </Button>
+                            />
                           </div>
                         </TD>
                       </TR>

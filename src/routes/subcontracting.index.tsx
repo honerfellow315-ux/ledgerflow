@@ -21,6 +21,7 @@ import {
   subcontractValueIncVat,
 } from "@/lib/ledger/calc";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SubcontractDialog } from "@/components/app/SubcontractDialog";
 import { SubcontractDocument } from "@/components/app/SubcontractDocument";
@@ -29,6 +30,7 @@ import { shouldUseSafariPrintLayout } from "@/lib/print-browser";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -65,7 +67,11 @@ const thisMonth = () => new Date().toISOString().slice(0, 7);
 const monthInRange = (month: string, from: string, to: string) =>
   (from ? `${month}-31` >= from : true) && (to ? `${month}-01` <= to : true);
 
-const inDateRange = (s: { month: string; invoiceDate?: string | undefined }, from: string, to: string) => {
+const inDateRange = (
+  s: { month: string; invoiceDate?: string | undefined },
+  from: string,
+  to: string,
+) => {
   if (s.invoiceDate) {
     return (from ? s.invoiceDate >= from : true) && (to ? s.invoiceDate <= to : true);
   }
@@ -198,7 +204,9 @@ function SubcontractingPageContent() {
       if (!g) {
         g = {
           id: gid,
-          name: (client.companyId && data.companies.find((c) => c.id === client.companyId)?.name) || "No company",
+          name:
+            (client.companyId && data.companies.find((c) => c.id === client.companyId)?.name) ||
+            "No company",
           clients: new Map(),
           months: new Map(),
         };
@@ -416,7 +424,7 @@ function SubcontractingPageContent() {
             }
           />
 
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+          <FilterBar>
             <div className="relative w-full sm:w-64">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -494,7 +502,7 @@ function SubcontractingPageContent() {
                 Clear
               </Button>
             ) : null}
-          </div>
+          </FilterBar>
 
           {invoiceHoursRows.length > 0 && (companyId !== "all" || clientId !== "all") ? (
             <div className="border-b border-border px-4 py-3">
@@ -612,36 +620,30 @@ function SubcontractingPageContent() {
                         <TD className="max-w-56 truncate whitespace-normal">{s.notes || "—"}</TD>
                         <TD align="right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label="Print subcontractor document"
+                            <IconAction
+                              tone="neutral"
+                              icon={Printer}
+                              label="Print subcontractor document"
                               onClick={() => setPrintEntry(s)}
-                            >
-                              <Printer className="size-4" />
-                            </Button>
+                            />
                             {can("subcontracting", "edit") ? (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Edit subcontract entry"
+                              <IconAction
+                                tone="edit"
+                                icon={Pencil}
+                                label="Edit subcontract entry"
                                 onClick={() => {
                                   setEditing(s);
                                   setFormOpen(true);
                                 }}
-                              >
-                                <Pencil className="size-4" />
-                              </Button>
+                              />
                             ) : null}
                             {can("subcontracting", "delete") ? (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Delete subcontract entry"
+                              <IconAction
+                                tone="danger"
+                                icon={Trash2}
+                                label="Delete subcontract entry"
                                 onClick={() => setToDelete(s)}
-                              >
-                                <Trash2 className="size-4 text-destructive" />
-                              </Button>
+                              />
                             ) : null}
                           </div>
                         </TD>

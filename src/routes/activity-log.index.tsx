@@ -21,6 +21,7 @@ import { listUsers } from "@/lib/actions/users";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { Button } from "@/components/ui/button";
@@ -307,7 +308,7 @@ function ActivityLogPageContent() {
           }
         />
 
-        <div className="lf-filterbar flex flex-wrap items-center gap-2 lg:flex-nowrap border-b border-border px-4 py-3">
+        <FilterBar className="lg:flex-nowrap py-3">
           <div className="relative min-w-[9rem] flex-1 basis-40">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -381,7 +382,7 @@ function ActivityLogPageContent() {
               <X className="size-3.5" /> Clear
             </Button>
           ) : null}
-        </div>
+        </FilterBar>
 
         {rows.length === 0 ? (
           <EmptyState

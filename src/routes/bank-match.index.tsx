@@ -17,6 +17,7 @@ import {
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
+import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
@@ -338,7 +339,7 @@ function BankMatchContent() {
           title="Bank lines"
           description={`${total} shown. Recorded ${counts?.confirmed ?? 0}, ignored ${counts?.ignored ?? 0}.`}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <FilterBar inline>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                 <Input
@@ -371,7 +372,7 @@ function BankMatchContent() {
                   Clear
                 </Button>
               ) : null}
-            </div>
+            </FilterBar>
           }
         />
         {listQ.isError ? (

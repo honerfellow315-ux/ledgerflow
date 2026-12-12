@@ -299,6 +299,12 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   --lf-sidebar-w: 15rem;
   --lf-rail-w: 1.5rem;
   --lf-gap: 0.75rem;
+  /* One toolbar height (filters, small buttons), one form height, one row-action size. */
+  --lf-h-toolbar: 1.875rem;
+  --lf-h-form: 2.25rem;
+  --lf-h-row-action: 1.75rem;
+  --lf-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lf-sidebar-ms: 180ms;
 }
 
 .lf-shell {
@@ -320,10 +326,11 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   border: 1px solid oklch(1 0 0 / 0.09);
   overflow: hidden;
   transform: translateX(-105%);
+  contain: layout paint style;
   transition:
-    width 0.3s ease,
-    transform 0.3s ease,
-    border-radius 0.3s ease;
+    width var(--lf-sidebar-ms) var(--lf-ease),
+    transform var(--lf-sidebar-ms) var(--lf-ease),
+    border-radius var(--lf-sidebar-ms) var(--lf-ease);
 }
 
 .lf-sidebar[data-open="true"] {
@@ -619,7 +626,6 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  transition: padding-left 0.3s ease;
 }
 
 .lf-header {
@@ -897,7 +903,18 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   .lf-shell[data-collapsed="true"] .lf-profile-text,
   .lf-shell[data-collapsed="true"] .lf-profile-caret,
   .lf-shell[data-collapsed="true"] .lf-profile-out {
-    display: none;
+    /* Fade out and leave the flow (no display:none), so they cost no layout while the
+       capsule animates and come back smoothly. */
+    position: absolute;
+    width: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+    transition:
+      opacity 0.1s ease,
+      visibility 0s linear 0.1s;
   }
 
   .lf-shell[data-collapsed="true"] .lf-sep {
@@ -2457,7 +2474,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     width: auto;
     min-width: 0;
     max-width: none;
-    height: 2rem;
+    height: var(--lf-h-toolbar);
     padding-block: 0;
     font-size: 0.78rem;
     border-radius: 999px;
@@ -2484,7 +2501,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > .relative:has(> input) > input,
   .lf-main .lf-filterbar > .relative:has(> input) > input {
     width: 100%;
-    height: 2rem;
+    height: var(--lf-h-toolbar);
     border-radius: 999px;
     padding-left: 2rem;
     font-size: 0.78rem;
@@ -4060,6 +4077,215 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     .lf-login-splash,
     .lf-shell {
       animation: none;
+    }
+  }
+}
+
+
+/* ==========================================================================
+   PHASE 1 FOUNDATIONS (look only, screen only).
+   - IconAction: one 28px round icon button for table rows (edit / neutral / danger).
+   - Filter bars: the FilterBar component gets the same tint as the old :has() rows.
+   - Sidebar: while the capsule expands or collapses AppShell sets
+     data-animating on .lf-shell; the big blur is off for that moment and the
+     page content slides with transform only (no per-frame layout).
+   Nothing here touches @media print, the print CSS files or any document component.
+   ========================================================================== */
+@media screen {
+  /* ---------- IconAction ---------- */
+  .lf-iconact {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--lf-h-row-action);
+    height: var(--lf-h-row-action);
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid oklch(1 0 0 / 0.14);
+    background-color: oklch(1 0 0 / 0.045);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.01));
+    color: oklch(0.86 0.012 190);
+    cursor: pointer;
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 6px 12px -10px oklch(0 0 0 / 0.7);
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.15s var(--lf-ease),
+      filter 0.18s ease;
+  }
+
+  .lf-iconact::before {
+    content: "";
+    position: absolute;
+    inset: 1px 1px 50% 1px;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, oklch(1 0 0 / 0.18), oklch(1 0 0 / 0.02));
+    opacity: 0.8;
+  }
+
+  .lf-iconact svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex: none;
+    pointer-events: none;
+  }
+
+  .lf-iconact:hover:not(:disabled) {
+    transform: translateY(-1px);
+    color: oklch(0.97 0.01 190);
+    border-color: oklch(1 0 0 / 0.3);
+    background-color: oklch(1 0 0 / 0.1);
+  }
+
+  .lf-iconact:active:not(:disabled) {
+    transform: translateY(0) scale(0.96);
+    box-shadow: inset 0 2px 5px oklch(0 0 0 / 0.45);
+  }
+
+  .lf-iconact:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .lf-iconact:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+    filter: saturate(0.5);
+  }
+
+  /* edit: soft teal / blue glass */
+  .lf-iconact[data-tone="edit"] {
+    color: oklch(0.84 0.07 205);
+    border-color: oklch(0.74 0.07 205 / 0.32);
+    background-color: oklch(0.6 0.07 205 / 0.14);
+    background-image: linear-gradient(180deg, oklch(0.72 0.07 205 / 0.18), oklch(0.6 0.07 205 / 0.04));
+  }
+
+  .lf-iconact[data-tone="edit"]:hover:not(:disabled) {
+    color: oklch(0.94 0.04 205);
+    border-color: oklch(0.8 0.08 205 / 0.55);
+    background-color: oklch(0.62 0.08 205 / 0.24);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      0 8px 16px -12px oklch(0.6 0.08 205 / 0.55);
+  }
+
+  /* danger: the approved red liquid look, scaled down to a 28px bubble */
+  .lf-iconact[data-tone="danger"] {
+    color: oklch(0.98 0.006 25);
+    border-color: oklch(1 0 0 / 0.2);
+    background-color: oklch(0.5 0.13 25);
+    background-image: linear-gradient(180deg, oklch(0.6 0.14 25) 0%, oklch(0.5 0.13 25) 55%, oklch(0.42 0.12 25) 100%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.26),
+      inset 0 -6px 9px -6px oklch(0.25 0.08 25 / 0.6),
+      0 6px 12px -9px oklch(0.5 0.13 25 / 0.55),
+      0 1px 2px oklch(0 0 0 / 0.3);
+  }
+
+  .lf-iconact[data-tone="danger"]:hover:not(:disabled) {
+    color: #fff;
+    border-color: oklch(1 0 0 / 0.3);
+    background-color: oklch(0.5 0.13 25);
+    filter: brightness(1.08);
+  }
+
+  .lf-iconact[data-tone="danger"]:active:not(:disabled) {
+    box-shadow: inset 0 2px 5px oklch(0.25 0.1 25 / 0.6);
+  }
+
+  .lf-iconact-wrap {
+    display: inline-flex;
+    border-radius: 999px;
+    cursor: not-allowed;
+  }
+
+  .lf-iconact-wrap:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Tooltip used by IconAction: quiet dark glass instead of the solid accent colour. */
+  .lf-tip {
+    border: 1px solid oklch(1 0 0 / 0.12);
+    background: oklch(0.2 0.02 195 / 0.96);
+    color: oklch(0.93 0.01 190);
+    padding: 0.25rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 500;
+    box-shadow: 0 10px 24px -12px oklch(0 0 0 / 0.8);
+  }
+
+  /* Row-action groups stay on one line and share one gap. */
+  .lf-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  /* ---------- FilterBar tint (same as the old panel > div.flex.flex-wrap rows) ---------- */
+  .lf-main .panel > .lf-filterbar {
+    background: oklch(1 0 0 / 0.025);
+    row-gap: 0.5rem;
+  }
+
+  /* ---------- Small and icon buttons share the toolbar height ---------- */
+  .lf-main .lf-export {
+    min-width: 0;
+  }
+
+  /* ---------- Sidebar expand / collapse ---------- */
+  /* Labels fade in again when the sidebar opens. */
+  .lf-brand-text,
+  .lf-group-title,
+  .lf-item-label,
+  .lf-chev,
+  .lf-profile-text,
+  .lf-profile-caret,
+  .lf-profile-out {
+    transition: opacity 0.16s ease 0.04s;
+  }
+
+  .lf-shell[data-animating="true"] {
+    overflow-x: clip;
+  }
+
+  /* No live blur while the capsule moves; it returns when the animation ends. */
+  .lf-shell[data-animating="true"] .lf-sidebar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    will-change: width;
+  }
+
+  /* The page content slides with transform only. AppShell sets the starting offset inline. */
+  .lf-shell[data-animating="true"] .lf-content {
+    will-change: transform;
+    contain: layout paint;
+    transition: transform var(--lf-sidebar-ms) var(--lf-ease);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-sidebar,
+    .lf-shell[data-animating="true"] .lf-content,
+    .lf-brand-text,
+    .lf-group-title,
+    .lf-item-label,
+    .lf-chev,
+    .lf-profile-text,
+    .lf-profile-caret,
+    .lf-profile-out,
+    .lf-iconact {
+      transition: none;
     }
   }
 }

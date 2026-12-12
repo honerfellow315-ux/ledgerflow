@@ -9,6 +9,7 @@ import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Pane
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Button } from "@/components/ui/button";
+import { ExportMenu } from "@/components/app/ExportMenu";
 import {
   Select,
   SelectContent,
@@ -143,9 +144,15 @@ function OwnerContent() {
               {p.label}
             </Button>
           ))}
-          <Button variant="outline" onClick={download} disabled={!data || downloading || switching}>
-            <Download className="size-4" /> {downloading ? "Preparing..." : "Download summary"}
-          </Button>
+          <ExportMenu
+            items={[
+              {
+                label: downloading ? "Preparing..." : "Download summary",
+                onSelect: download,
+                disabled: !data || downloading || switching,
+              },
+            ]}
+          />
         </div>
       </div>
 
