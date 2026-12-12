@@ -2425,3 +2425,268 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     scroll-margin-top: 4rem;
   }
 }
+
+
+/* ==========================================================================
+   Filter bars on EVERY route (look/layout only, no behaviour change).
+   - Controls are small and equal height (2rem) and sit on ONE line whenever
+     the screen is wide enough.
+   - If they have to wrap, each control grows (flex-grow) so every line is
+     completely filled edge to edge: no empty gap at the end of a line.
+   - Pure CSS via :has(), so it covers all routes without editing each page.
+   Unlayered and last on purpose, so it wins over Tailwind utility widths.
+   ========================================================================== */
+@media screen {
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]),
+  .lf-main .lf-filterbar {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  /* Selects + date inputs: small, equal, stretch to fill the line. */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > button[role="combobox"],
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="date"],
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="month"],
+  .lf-main .lf-filterbar > button[role="combobox"],
+  .lf-main .lf-filterbar > input[type="date"],
+  .lf-main .lf-filterbar > input[type="month"] {
+    flex: 1 1 7rem;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: 2rem;
+    padding-block: 0;
+    font-size: 0.78rem;
+    border-radius: 999px;
+    padding-inline: 0.8rem;
+  }
+
+  /* Date inputs need a little more room for "mm/dd/yyyy" + the picker icon. */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="date"],
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="month"],
+  .lf-main .lf-filterbar > input[type="date"],
+  .lf-main .lf-filterbar > input[type="month"] {
+    flex-basis: 8.25rem;
+  }
+
+  /* Search box: wider than the others, but it also stretches (no max-width cap). */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > .relative:has(> input),
+  .lf-main .lf-filterbar > .relative:has(> input) {
+    flex: 1.6 1 9rem;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+  }
+
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > .relative:has(> input) > input,
+  .lf-main .lf-filterbar > .relative:has(> input) > input {
+    width: 100%;
+    height: 2rem;
+    border-radius: 999px;
+    padding-left: 2rem;
+    font-size: 0.78rem;
+  }
+
+  /* Select text never pushes the control wider: it is cut with an ellipsis. */
+  .lf-main button[role="combobox"] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Buttons inside a filter row (Clear, Export...) keep their natural size. */
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > button:not([role="combobox"]),
+  .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > a,
+  .lf-main .lf-filterbar > button:not([role="combobox"]),
+  .lf-main .lf-filterbar > a {
+    flex: 0 0 auto;
+  }
+
+  /* Phones: search takes a full line, the rest pair up two per line, no gaps. */
+  @media (max-width: 639px) {
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > .relative:has(> input),
+    .lf-main .lf-filterbar > .relative:has(> input) {
+      flex: 1 1 100%;
+    }
+
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > button[role="combobox"],
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="date"],
+    .lf-main div.flex.flex-wrap:has(> button[role="combobox"], > input[type="date"], > input[type="month"]) > input[type="month"],
+    .lf-main .lf-filterbar > button[role="combobox"],
+    .lf-main .lf-filterbar > input[type="date"],
+    .lf-main .lf-filterbar > input[type="month"] {
+      flex: 1 1 calc(50% - 0.25rem);
+    }
+  }
+}
+
+/* ==========================================================================
+   Liquid-glass buttons (look only). Button variants get the `lf-btn` classes
+   in components/ui/button.tsx. Raised, wet-glass look: top highlight, soft
+   gloss, inner depth at the bottom and a coloured glow underneath.
+   ========================================================================== */
+@media screen {
+  .lf-btn {
+    position: relative;
+    isolation: isolate;
+    border-radius: 999px;
+    letter-spacing: 0.005em;
+    transition:
+      background 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1),
+      filter 0.2s ease;
+  }
+
+  /* Gloss: a soft white sheen over the top half of the button. */
+  .lf-btn::before {
+    content: "";
+    position: absolute;
+    inset: 1px 1px 48% 1px;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, oklch(1 0 0 / 0.34), oklch(1 0 0 / 0.04));
+    opacity: 0.9;
+    transition: opacity 0.2s ease;
+  }
+
+  .lf-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .lf-btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+
+  /* Primary: mint liquid. */
+  .lf-btn-default {
+    color: oklch(0.14 0.04 195);
+    border: 1px solid oklch(1 0 0 / 0.38);
+    background-image: linear-gradient(180deg, oklch(0.84 0.15 168) 0%, oklch(0.72 0.15 170) 48%, oklch(0.62 0.14 176) 100%);
+    background-color: oklch(0.72 0.15 170);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.6),
+      inset 0 -9px 14px -8px oklch(0.38 0.1 178 / 0.65),
+      0 10px 22px -10px oklch(0.74 0.15 170 / 0.75),
+      0 1px 2px oklch(0 0 0 / 0.35);
+    text-shadow: 0 1px 0 oklch(1 0 0 / 0.28);
+  }
+
+  .lf-btn-default:hover:not(:disabled) {
+    filter: brightness(1.07) saturate(1.08);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.7),
+      inset 0 -9px 14px -8px oklch(0.38 0.1 178 / 0.65),
+      0 14px 28px -10px oklch(0.78 0.16 170 / 0.9),
+      0 1px 2px oklch(0 0 0 / 0.35);
+  }
+
+  .lf-btn-default:active:not(:disabled) {
+    box-shadow:
+      inset 0 2px 6px oklch(0.3 0.08 178 / 0.55),
+      0 4px 10px -6px oklch(0.74 0.15 170 / 0.6);
+  }
+
+  /* Outline + secondary: clear frosted glass. */
+  .lf-btn-outline,
+  .lf-btn-secondary {
+    color: var(--foreground);
+    border: 1px solid oklch(1 0 0 / 0.2);
+    background-color: oklch(1 0 0 / 0.07);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.13), oklch(1 0 0 / 0.02));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.28),
+      inset 0 -8px 12px -9px oklch(0 0 0 / 0.5),
+      0 8px 18px -12px oklch(0 0 0 / 0.75);
+  }
+
+  .lf-btn-outline:hover:not(:disabled),
+  .lf-btn-secondary:hover:not(:disabled) {
+    color: oklch(0.97 0.02 175);
+    border-color: oklch(0.78 0.14 170 / 0.55);
+    background-color: oklch(0.74 0.15 170 / 0.14);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.38),
+      inset 0 -8px 12px -9px oklch(0 0 0 / 0.45),
+      0 0 0 3px oklch(0.74 0.15 170 / 0.1),
+      0 12px 24px -12px oklch(0.74 0.15 170 / 0.55);
+  }
+
+  .lf-btn-outline:active:not(:disabled),
+  .lf-btn-secondary:active:not(:disabled) {
+    box-shadow:
+      inset 0 2px 6px oklch(0 0 0 / 0.45),
+      0 3px 8px -6px oklch(0 0 0 / 0.6);
+  }
+
+  /* Destructive: red liquid. */
+  .lf-btn-destructive {
+    color: oklch(0.99 0.004 25);
+    border: 1px solid oklch(1 0 0 / 0.3);
+    background-image: linear-gradient(180deg, oklch(0.72 0.2 25) 0%, oklch(0.6 0.21 25) 52%, oklch(0.5 0.19 25) 100%);
+    background-color: oklch(0.6 0.21 25);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.45),
+      inset 0 -9px 14px -8px oklch(0.3 0.12 25 / 0.7),
+      0 10px 22px -10px oklch(0.64 0.21 25 / 0.7),
+      0 1px 2px oklch(0 0 0 / 0.35);
+  }
+
+  .lf-btn-destructive:hover:not(:disabled) {
+    filter: brightness(1.08) saturate(1.05);
+  }
+
+  .lf-btn-destructive:active:not(:disabled) {
+    box-shadow: inset 0 2px 6px oklch(0.25 0.1 25 / 0.6);
+  }
+
+  /* Ghost: no fill at rest, a glass bubble on hover. */
+  .lf-btn-ghost {
+    border: 1px solid transparent;
+  }
+
+  .lf-btn-ghost::before {
+    opacity: 0;
+  }
+
+  .lf-btn-ghost:hover:not(:disabled) {
+    border-color: oklch(1 0 0 / 0.16);
+    background-color: oklch(1 0 0 / 0.07);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2);
+  }
+
+  .lf-btn-ghost:hover:not(:disabled)::before {
+    opacity: 0.7;
+  }
+
+  /* Link variant is plain text: no gloss, no pill. */
+  .lf-btn-link {
+    border-radius: 0.375rem;
+  }
+
+  .lf-btn-link::before {
+    display: none;
+  }
+
+  .lf-btn-link:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .lf-btn:disabled {
+    filter: saturate(0.6);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-btn,
+    .lf-btn:hover:not(:disabled),
+    .lf-btn:active:not(:disabled) {
+      transition: none;
+      transform: none;
+    }
+  }
+}
