@@ -981,7 +981,7 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   container-name: lfcol;
 }
 
-.lf-rail {
+.lf-dash-rail {
   display: grid;
   min-width: 0;
   align-content: start;
@@ -1033,7 +1033,7 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   .lf-dash-grid {
     grid-template-columns: minmax(0, 1fr) 16.5rem;
   }
-  .lf-rail {
+  .lf-dash-rail {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1955,7 +1955,7 @@ div.min-h-screen.bg-background:has(> aside.sidebar-shell) {
   .lf-main table tbody tr:hover { background-color: oklch(0.75 0.07 178 / 0.045); }
   .lf-hero { padding: 1.1rem 1.25rem; }
   .lf-hero h2 { text-wrap: balance; }
-  .lf-rail .panel { overflow: hidden; }
+  .lf-dash-rail .panel { overflow: hidden; }
   @media (max-width: 640px) {
     .lf-main { padding-left: 0.75rem; padding-right: 0.75rem; }
     .lf-hero { padding: 1rem; }

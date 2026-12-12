@@ -645,7 +645,7 @@ function DashboardContent() {
         </div>
 
         {/* ------------------------------- right rail ------------------------------- */}
-        <div className="lf-rail">
+        <div className="lf-dash-rail">
           {visibleActions.length > 0 ? (
             <Panel>
               <div className="flex items-center gap-2 px-4 pb-1 pt-4">
