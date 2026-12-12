@@ -3491,3 +3491,575 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     }
   }
 }
+
+
+/* ==========================================================================
+   TONE-DOWN PASS (look only, screen only).
+   Softer, duller colours; no gradient headings; fonts limited to the weights
+   that are actually loaded (Inter 400-700); calmer Timesheet list; Login fits
+   one screen with no scrolling and fades in instead of popping in.
+   Placed last so it overrides the earlier polish blocks.
+   ========================================================================== */
+@media screen {
+  :root {
+    --lf-glass-fill: linear-gradient(155deg, oklch(1 0 0 / 0.07) 0%, oklch(1 0 0 / 0.015) 60%);
+  }
+
+  /* ---------- Fonts ---------- */
+  .lf-main h1.text-xl {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--foreground);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-size: clamp(1.2rem, 1.1rem + 0.5vw, 1.5rem);
+  }
+
+  .lf-hero h2 {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--foreground);
+  }
+
+  .lf-main table thead th {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  /* Card + table numbers: Inter with fixed-width digits instead of the mono face. */
+  .lf-ts-summary .num,
+  .lf-owner-summary .num,
+  .lf-ts-table .num,
+  .lf-ts-stats .num {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+    letter-spacing: -0.005em;
+  }
+
+  .lf-ts-summary .panel-interactive .num,
+  .lf-owner-summary .panel-interactive .num {
+    font-weight: 600;
+    font-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.5rem);
+  }
+
+  /* ---------- Panels and cards: quieter glass ---------- */
+  .lf-main .panel {
+    border-color: oklch(1 0 0 / 0.1);
+    background-color: oklch(0.2 0.025 195 / 0.6);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.09),
+      0 16px 38px -26px oklch(0 0 0 / 0.75);
+  }
+
+  .lf-main .panel-interactive {
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.12),
+      0 14px 30px -22px oklch(0 0 0 / 0.75);
+  }
+
+  .lf-main .panel-interactive::after {
+    background: radial-gradient(120% 70% at 12% -10%, oklch(1 0 0 / 0.07), transparent 60%);
+  }
+
+  .lf-main .panel-interactive:hover {
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 18px 34px -22px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel-interactive[data-tone="default"] {
+    background-color: oklch(0.27 0.035 245 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.5 0.07 245 / 0.26) 0%, oklch(0.27 0.03 245 / 0.06) 80%);
+    border-color: oklch(0.7 0.06 245 / 0.26);
+  }
+
+  .lf-main .panel-interactive[data-tone="success"] {
+    background-color: oklch(0.27 0.03 175 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.52 0.07 170 / 0.26) 0%, oklch(0.27 0.03 175 / 0.06) 80%);
+    border-color: oklch(0.72 0.07 170 / 0.26);
+  }
+
+  .lf-main .panel-interactive[data-tone="warning"] {
+    background-color: oklch(0.3 0.035 85 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.58 0.08 82 / 0.26) 0%, oklch(0.3 0.03 85 / 0.06) 80%);
+    border-color: oklch(0.76 0.08 84 / 0.26);
+  }
+
+  .lf-main .panel-interactive[data-tone="danger"] {
+    background-color: oklch(0.28 0.04 25 / 0.5);
+    background-image: linear-gradient(150deg, oklch(0.5 0.1 25 / 0.28) 0%, oklch(0.27 0.035 25 / 0.06) 80%);
+    border-color: oklch(0.66 0.1 25 / 0.28);
+  }
+
+  /* ---------- Buttons: same liquid-glass shape, duller colour ---------- */
+  .lf-btn::before {
+    background: linear-gradient(180deg, oklch(1 0 0 / 0.2), oklch(1 0 0 / 0.02));
+    opacity: 0.8;
+  }
+
+  .lf-btn-default {
+    color: oklch(0.97 0.01 180);
+    border-color: oklch(1 0 0 / 0.22);
+    background-color: oklch(0.55 0.08 172);
+    background-image: linear-gradient(180deg, oklch(0.66 0.09 170) 0%, oklch(0.55 0.085 172) 52%, oklch(0.47 0.08 176) 100%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      inset 0 -8px 12px -8px oklch(0.25 0.05 178 / 0.6),
+      0 8px 18px -12px oklch(0.6 0.09 170 / 0.5),
+      0 1px 2px oklch(0 0 0 / 0.3);
+    text-shadow: 0 1px 1px oklch(0 0 0 / 0.25);
+  }
+
+  .lf-btn-default:hover:not(:disabled) {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.38),
+      inset 0 -8px 12px -8px oklch(0.25 0.05 178 / 0.6),
+      0 10px 22px -12px oklch(0.65 0.1 170 / 0.6),
+      0 1px 2px oklch(0 0 0 / 0.3);
+  }
+
+  .lf-btn-outline,
+  .lf-btn-secondary {
+    border-color: oklch(1 0 0 / 0.14);
+    background-color: oklch(1 0 0 / 0.045);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.01));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 6px 14px -12px oklch(0 0 0 / 0.7);
+  }
+
+  .lf-btn-outline:hover:not(:disabled),
+  .lf-btn-secondary:hover:not(:disabled) {
+    border-color: oklch(0.72 0.08 170 / 0.4);
+    background-color: oklch(0.62 0.08 170 / 0.1);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.22),
+      0 8px 18px -12px oklch(0.6 0.09 170 / 0.4);
+  }
+
+  .lf-btn-destructive {
+    border-color: oklch(1 0 0 / 0.2);
+    background-color: oklch(0.5 0.13 25);
+    background-image: linear-gradient(180deg, oklch(0.6 0.14 25) 0%, oklch(0.5 0.13 25) 55%, oklch(0.42 0.12 25) 100%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.26),
+      inset 0 -8px 12px -8px oklch(0.25 0.08 25 / 0.6),
+      0 8px 18px -12px oklch(0.5 0.13 25 / 0.5),
+      0 1px 2px oklch(0 0 0 / 0.3);
+  }
+
+  /* ---------- Pills ---------- */
+  .lf-main span.rounded-full.border[class*="bg-success-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.7 0.09 165 / 0.14), oklch(0.7 0.09 165 / 0.03));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-warning-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.78 0.09 82 / 0.14), oklch(0.78 0.09 82 / 0.03));
+  }
+
+  .lf-main span.rounded-full.border[class*="bg-danger-soft"] {
+    background-image: linear-gradient(180deg, oklch(0.64 0.12 25 / 0.16), oklch(0.64 0.12 25 / 0.03));
+  }
+
+  /* ---------- Dashboard hero ---------- */
+  .lf-main .panel:has(> .lf-hero) {
+    border-color: oklch(0.75 0.06 178 / 0.2);
+    background-color: oklch(0.21 0.03 192 / 0.66);
+    background-image:
+      radial-gradient(60% 140% at 100% 0%, oklch(0.5 0.07 176 / 0.28), transparent 62%),
+      radial-gradient(45% 120% at 0% 100%, oklch(0.42 0.06 235 / 0.18), transparent 65%),
+      var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.12),
+      0 22px 50px -32px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-main .panel:has(> .lf-hero)::after {
+    background: linear-gradient(90deg, transparent, oklch(0.72 0.08 174 / 0.6), transparent);
+    background-size: 200% 100%;
+  }
+
+  /* ---------- Owner bars + progress ---------- */
+  .lf-bar {
+    border-color: oklch(1 0 0 / 0.16);
+  }
+
+  .lf-bar-billed {
+    background-image: linear-gradient(180deg, oklch(0.7 0.09 170), oklch(0.5 0.08 176));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 0 12px -6px oklch(0.6 0.09 170 / 0.5);
+  }
+
+  .lf-bar-received {
+    background-image: linear-gradient(180deg, oklch(0.68 0.08 245), oklch(0.48 0.09 250));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 0 12px -6px oklch(0.55 0.1 250 / 0.5);
+  }
+
+  .lf-main div.h-1\.5.rounded-full.bg-muted > div {
+    box-shadow: none;
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.18), oklch(1 0 0 / 0) 70%);
+  }
+
+  .lf-owner-note {
+    background-image: linear-gradient(90deg, oklch(0.7 0.08 82 / 0.12), oklch(0.7 0.08 82 / 0.03));
+  }
+
+  /* ==========================================================================
+     TIMESHEET: uploaded sheets list, cleaner and calmer
+     ========================================================================== */
+  .lf-ts-steps {
+    padding: 0.45rem;
+    background-image: none;
+    box-shadow: none;
+  }
+
+  .lf-ts-step {
+    padding: 0.32rem 0.75rem 0.32rem 0.55rem;
+    font-size: 0.78rem;
+    background: oklch(1 0 0 / 0.03);
+  }
+
+  .lf-ts-step[data-done="true"] {
+    border-color: oklch(0.7 0.07 168 / 0.3);
+    background-image: linear-gradient(180deg, oklch(0.7 0.08 165 / 0.12), oklch(0.7 0.08 165 / 0.03));
+    box-shadow: none;
+  }
+
+  /* Explanation: plain muted text, not a boxed banner. */
+  .lf-ts-note {
+    margin: 0;
+    padding: 0.65rem 1rem;
+    border: 0;
+    border-bottom: 1px solid oklch(1 0 0 / 0.07);
+    border-radius: 0;
+    background: oklch(1 0 0 / 0.02);
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+
+  .lf-ts-note::before {
+    display: none;
+  }
+
+  .lf-ts-avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: oklch(0.9 0.03 175);
+    border-color: oklch(1 0 0 / 0.14);
+    background-image: linear-gradient(160deg, oklch(0.42 0.06 175), oklch(0.32 0.045 190));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16);
+  }
+
+  .lf-ts-table thead tr {
+    background-image: none;
+    background-color: oklch(1 0 0 / 0.035);
+  }
+
+  .lf-ts-table tbody tr:nth-child(even) {
+    background-color: transparent;
+  }
+
+  .lf-ts-table tbody td {
+    padding-block: 0.8rem;
+    font-size: 0.8rem;
+    vertical-align: top;
+  }
+
+  /* One tidy line for the file name instead of a wall of broken text. */
+  .lf-ts-table td:first-child p[title] {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: normal;
+  }
+
+  .lf-ts-table td:first-child button {
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.66 0.07 168 / 0.8);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="needs_review"] > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.76 0.09 82 / 0.85);
+  }
+
+  .lf-main .lf-ts-table tbody tr.lf-ts-row[data-status="staff_not_found"] > td:first-child {
+    box-shadow: inset 2px 0 0 oklch(0.6 0.12 25 / 0.85);
+  }
+
+  .lf-ts-row:hover {
+    background-color: oklch(1 0 0 / 0.03) !important;
+  }
+
+  /* Mobile cards */
+  .lf-ts-card {
+    border-color: oklch(1 0 0 / 0.1);
+    background-color: oklch(0.23 0.03 195 / 0.5);
+    background-image: var(--lf-glass-fill);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.09),
+      0 10px 22px -18px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-ts-card::before {
+    width: 3px;
+    background: oklch(0.66 0.07 168);
+  }
+
+  .lf-ts-card[data-status="needs_review"]::before {
+    background: oklch(0.76 0.09 82);
+  }
+
+  .lf-ts-card[data-status="staff_not_found"]::before {
+    background: oklch(0.6 0.12 25);
+  }
+
+  .lf-ts-stats {
+    background-color: oklch(0 0 0 / 0.14);
+  }
+
+  .lf-ts-stats dt {
+    letter-spacing: 0.04em;
+  }
+
+  .lf-ts-stats dd {
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+
+  /* ==========================================================================
+     LOGIN: one fixed screen (no scrolling either way), softer colours, fade-in
+     ========================================================================== */
+  html:has(.lf-login),
+  body:has(.lf-login) {
+    overflow: hidden;
+    height: 100%;
+  }
+
+  .lf-login {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .lf-login-hero,
+  .lf-login-side {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .lf-login-bg {
+    background:
+      radial-gradient(70% 60% at 0% 0%, oklch(0.3 0.045 180 / 0.6), transparent 65%),
+      radial-gradient(60% 55% at 100% 100%, oklch(0.27 0.045 235 / 0.45), transparent 65%),
+      linear-gradient(165deg, oklch(0.17 0.022 195), oklch(0.12 0.018 208));
+    animation: lf-fade-in 0.9s ease both;
+  }
+
+  .lf-login-aurora {
+    opacity: 0.3;
+    filter: blur(80px);
+  }
+
+  .lf-login-aurora-a {
+    background: radial-gradient(circle, oklch(0.6 0.08 172 / 0.55), transparent 68%);
+  }
+
+  .lf-login-aurora-b {
+    background: radial-gradient(circle, oklch(0.55 0.09 245 / 0.5), transparent 68%);
+  }
+
+  .lf-login-grid {
+    opacity: 0.7;
+  }
+
+  .lf-login-eyebrow {
+    color: oklch(0.74 0.06 175);
+    font-weight: 600;
+  }
+
+  .lf-login-copy h1 {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: oklch(0.96 0.008 180);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .lf-login-points li > span {
+    color: oklch(0.76 0.07 172);
+    background-image: linear-gradient(180deg, oklch(1 0 0 / 0.09), oklch(1 0 0 / 0.02));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14);
+  }
+
+  .lf-login-preview {
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.02));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.14),
+      0 26px 50px -30px oklch(0 0 0 / 0.8);
+  }
+
+  .lf-login-preview-top b {
+    background: oklch(0.62 0.08 172 / 0.6);
+  }
+
+  .lf-login-preview-bars em {
+    background-image: linear-gradient(180deg, oklch(0.66 0.08 170), oklch(0.48 0.07 176 / 0.7));
+    box-shadow: none;
+  }
+
+  .lf-login-card {
+    background-color: oklch(0.2 0.025 195 / 0.55);
+    background-image: linear-gradient(155deg, oklch(1 0 0 / 0.08), oklch(1 0 0 / 0.015) 60%);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.16),
+      0 36px 80px -38px oklch(0 0 0 / 0.85);
+  }
+
+  .lf-login-lock {
+    color: oklch(0.8 0.07 172);
+    border-color: oklch(0.7 0.07 170 / 0.3);
+    background-image: linear-gradient(180deg, oklch(0.6 0.07 170 / 0.22), oklch(0.6 0.07 170 / 0.06));
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18);
+  }
+
+  .lf-login-logo {
+    color: oklch(0.95 0.01 180);
+    font-weight: 700;
+    border-color: oklch(1 0 0 / 0.2);
+    background-image: linear-gradient(160deg, oklch(0.6 0.08 172), oklch(0.46 0.075 178));
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.3),
+      0 8px 18px -10px oklch(0.55 0.08 172 / 0.6);
+  }
+
+  /* Staged fade-in so the page never pops in or blinks. */
+  .lf-login-hero > *,
+  .lf-login-card {
+    animation: lf-rise 0.75s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  }
+
+  .lf-login-hero > :nth-child(1) {
+    animation-delay: 0.05s;
+  }
+
+  .lf-login-hero > :nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .lf-login-hero > :nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  .lf-login-hero > :nth-child(4) {
+    animation-delay: 0.4s;
+  }
+
+  .lf-login-card {
+    animation-delay: 0.2s;
+  }
+
+  .lf-login-splash {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    grid-column: 1 / -1;
+    animation: lf-fade-in 0.5s ease both;
+  }
+
+  @keyframes lf-rise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes lf-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Short screens: drop the extras so everything still fits without scrolling. */
+  @media (max-height: 760px) {
+    .lf-login-hero {
+      padding: 2rem 2.5rem;
+      gap: 1.25rem;
+    }
+
+    .lf-login-preview {
+      display: none;
+    }
+  }
+
+  @media (max-height: 620px) {
+    .lf-login-points {
+      display: none;
+    }
+
+    .lf-login-card {
+      padding: 1.25rem 1.4rem;
+    }
+
+    .lf-login-lock {
+      display: none;
+    }
+  }
+
+  @media (max-height: 560px) {
+    .lf-login-lead {
+      display: none;
+    }
+
+    .lf-login-secure {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .lf-login-side {
+      padding: 1rem;
+    }
+  }
+
+  /* Soft fade when the app opens after login. */
+  .lf-shell {
+    animation: lf-fade-in 0.5s ease both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lf-login-bg,
+    .lf-login-hero > *,
+    .lf-login-card,
+    .lf-login-splash,
+    .lf-shell {
+      animation: none;
+    }
+  }
+}

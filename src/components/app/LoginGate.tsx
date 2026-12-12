@@ -73,7 +73,15 @@ export function LoginGate({ children }: { children: ReactNode }) {
   }
 
   if (!isReady) {
-    return <div className="min-h-screen bg-background" />;
+    // Same dark background as the login screen, so nothing flashes while the session is checked.
+    return (
+      <main className="lf-login lf-login-splash-screen">
+        <div className="lf-login-bg" aria-hidden="true" />
+        <div className="lf-login-splash">
+          <Brand />
+        </div>
+      </main>
+    );
   }
 
   if (isAuthenticated) return children;
