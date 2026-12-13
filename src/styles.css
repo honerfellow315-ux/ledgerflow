@@ -5159,26 +5159,23 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   }
 
   /* ---------- Ambient colour behind the whole app (fixed, no animation, cheap) ---------- */
+  /* The glow sits BEHIND everything (negative z-index inside an isolated shell), so no child of
+     the shell needs a new position: the sidebar must stay position: fixed. */
   .lf-shell {
-    position: relative;
+    isolation: isolate;
   }
 
   .lf-shell::before {
     content: "";
     position: fixed;
     inset: 0;
-    z-index: 0;
+    z-index: -1;
     pointer-events: none;
     background:
       radial-gradient(38rem 30rem at 12% 6%, oklch(0.62 0.11 175 / 0.28), transparent 70%),
       radial-gradient(34rem 28rem at 88% 14%, oklch(0.56 0.12 245 / 0.24), transparent 70%),
       radial-gradient(40rem 32rem at 70% 96%, oklch(0.58 0.1 200 / 0.22), transparent 70%),
       radial-gradient(28rem 24rem at 4% 90%, oklch(0.55 0.1 290 / 0.14), transparent 70%);
-  }
-
-  .lf-shell > * {
-    position: relative;
-    z-index: 1;
   }
 
   /* ---------- Panels: crystal edge + mirror band ---------- */
