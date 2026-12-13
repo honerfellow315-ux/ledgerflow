@@ -316,14 +316,14 @@ export function ImportPayrollDialog({
                   : ""}
               </p>
               {parse.mismatches.length > 0 ? (
-                <p className="rounded-md border border-amber-400/50 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+                <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-foreground">
                   The amount differs from the file’s Amount column for {parse.mismatches.length}{" "}
                   {parse.mismatches.length === 1 ? "person" : "people"} — check before importing:{" "}
                   {parse.mismatches.join(" · ")}.
                 </p>
               ) : null}
               {invalidList.length > 0 ? (
-                <p className="rounded-md border border-amber-400/50 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+                <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-foreground">
                   Some cells could not be read and were left out:{" "}
                   {invalidList.map(([k, n]) => `${k} (${n})`).join(", ")}.
                 </p>
@@ -423,14 +423,14 @@ export function ImportPayrollDialog({
                 {preview.skipped > 0 ? ` ${preview.skipped} left as they are.` : ""}
               </p>
               {preview.noRate > 0 ? (
-                <p className="rounded-md border border-amber-400/50 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+                <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-foreground">
                   {preview.noRate} line{preview.noRate === 1 ? "" : "s"} will have a rate of 0 (no
                   rate in the file and no company default) — their amount will show 0 until you set
                   a rate.
                 </p>
               ) : null}
               {problems.length > 0 ? (
-                <p className="rounded-md border border-amber-400/50 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+                <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-foreground">
                   {problems.length} row{problems.length === 1 ? "" : "s"} will be skipped:{" "}
                   {problems
                     .slice(0, 6)

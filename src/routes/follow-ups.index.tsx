@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Download, Search } from "@/lib/icons";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, FileText, Search } from "@/lib/icons";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { RequireView } from "@/components/app/RequireView";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
@@ -299,15 +299,16 @@ function FollowUpsContent() {
                           className="flex justify-end gap-2"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <Button size="sm" variant="outline" asChild>
-                            <Link
-                              to="/statements"
-                              search={{ client: c.id }}
-                              aria-label={`Open statement for ${c.client}`}
-                            >
-                              <Download className="size-3.5" />
-                            </Link>
-                          </Button>
+                          <Link
+                            to="/statements"
+                            search={{ client: c.id }}
+                            aria-label={`Open statement for ${c.client}`}
+                            title="Open statement"
+                            className="lf-iconact"
+                            data-tone="neutral"
+                          >
+                            <FileText aria-hidden="true" />
+                          </Link>
                           {canLog ? (
                             <Button size="sm" onClick={() => setLogging(c)}>
                               Log follow-up

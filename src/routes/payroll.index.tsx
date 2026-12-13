@@ -1101,7 +1101,7 @@ function PayrollPageContent() {
                 <TableWrap>
                   <Table className="min-w-[1100px]">
                     <THead>
-                      <tr className="text-[10px] font-bold uppercase tracking-wide">
+                      <tr className="text-[10px] font-semibold uppercase tracking-wide">
                         <th className="sticky left-0 z-20 bg-surface-muted" />
                         <th
                           colSpan={showDwp ? 12 : 10}

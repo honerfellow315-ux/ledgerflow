@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <table className={cn("w-full min-w-[720px] border-collapse text-[12px]", className)}>
+    <table className={cn("lf-grid w-full min-w-[720px] border-collapse text-[12px]", className)}>
       {children}
     </table>
   );

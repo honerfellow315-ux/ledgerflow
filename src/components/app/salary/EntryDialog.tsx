@@ -476,7 +476,7 @@ export function EntryDialog({
                   <span className="w-7 font-semibold text-muted-foreground">P{i + 1}</span>
                   <span className="w-24">{formatDate(p.date)}</span>
                   <span
-                    className={`num w-24 text-right font-medium ${p.amount < 0 ? "text-amber-500" : ""}`}
+                    className={`num w-24 text-right font-medium ${p.amount < 0 ? "text-warning" : ""}`}
                     title={p.amount < 0 ? "Received back from staff" : undefined}
                   >
                     {formatMoney(p.amount)}
