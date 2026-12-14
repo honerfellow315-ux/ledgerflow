@@ -483,6 +483,13 @@ function StatementsPageContent() {
             safari={safariPrint}
           />
         )}
+        renderInvoicePrint={(clients, billingClient) => (
+          <GroupedInvoiceStatementDocument
+            clients={clients}
+            billingClient={billingClient}
+            safari={safariPrint}
+          />
+        )}
       />
     );
   const companySummary = groupStatement(data, invoiceViews, companyClients);
@@ -1029,6 +1036,62 @@ function GroupedStatementDocument({
       accountClosingBalance={result.accountBalance}
       outstandingInvoices={outstandingInvoices}
       outstandingTotals={{ total, overdue, due: round2(total - overdue) }}
+    />
+  );
+}
+
+// Invoice-only statement for several companies at once: same document as the single-client
+// "Invoice statement", fed with the outstanding invoices of every picked company. No ledger.
+function GroupedInvoiceStatementDocument({
+  clients,
+  billingClient,
+  safari,
+}: {
+  clients: Client[];
+  billingClient: Client;
+  safari: boolean;
+}) {
+  const { data, invoiceViews } = useLedger();
+  const ids = new Set(clients.map((c) => c.id));
+  const views = invoiceViews.filter((v) => ids.has(v.clientId));
+  const labelFor = (id: string) => {
+    const c = clients.find((c) => c.id === id)!;
+    return `${c.company || c.name} / ${data.companies.find((x) => x.id === c.companyId)?.name || data.settings.businessName}`;
+  };
+  const outstandingInvoices: OutstandingRow[] = clients
+    .flatMap((c) => applyClientCredit(views.filter((v) => v.clientId === c.id)).views)
+    .filter((v) => v.effectiveOutstanding > 0.004)
+    .map((v) => ({
+      ...v,
+      description: clients.length > 1 ? `${labelFor(v.clientId)}: ${v.description}` : v.description,
+      dueStatus: (v.ageing > 0 ? "overdue" : "due") as DueStatus,
+    }))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.number.localeCompare(b.number));
+  const total = round2(outstandingInvoices.reduce((sum, v) => sum + v.effectiveOutstanding, 0));
+  const overdue = round2(
+    outstandingInvoices
+      .filter((v) => v.dueStatus === "overdue")
+      .reduce((sum, v) => sum + v.effectiveOutstanding, 0),
+  );
+  const first = clients[0]!;
+  const client: Client =
+    clients.length === 1
+      ? first
+      : {
+          ...first,
+          company: clients.map((c) => c.company || c.name).join(" / "),
+          address: "",
+          vatNumber: "",
+          accountReference: "",
+        };
+  return (
+    <InvoiceStatusDocument
+      settings={businessProfileFor(data.settings, data.companies, billingClient)}
+      client={client}
+      outstandingInvoices={outstandingInvoices}
+      outstandingTotals={{ total, overdue, due: round2(total - overdue) }}
+      statementDate={todayIso()}
+      safari={safari}
     />
   );
 }

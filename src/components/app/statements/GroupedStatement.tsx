@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useLedger } from "@/lib/ledger/store";
 import { groupStatement } from "@/lib/ledger/statementGroups";
@@ -21,11 +21,14 @@ export function GroupedStatement({
   clients,
   onBack,
   renderPrint,
+  renderInvoicePrint,
 }: {
   name: string;
   clients: Client[];
   onBack: () => void;
   renderPrint: (clients: Client[], month: string, billingClient: Client) => ReactNode;
+  /** Invoice-only statement (no account ledger) for all picked companies together. */
+  renderInvoicePrint: (clients: Client[], billingClient: Client) => ReactNode;
 }) {
   const { data, invoiceViews } = useLedger();
   const [selected, setSelected] = useState(clients.map((c) => c.id));
@@ -41,8 +44,21 @@ export function GroupedStatement({
       : billingOptions.find(([key]) => key === billingKey)?.[1];
   const printClients = separate ? picked.filter((c) => c.id === printClientId) : picked;
   const printBilling = separate ? printClients[0] : billingClient;
+  const [invoicePrint, setInvoicePrint] = useState(false);
+  useEffect(() => {
+    const reset = () => setInvoicePrint(false);
+    window.addEventListener("afterprint", reset);
+    return () => window.removeEventListener("afterprint", reset);
+  }, []);
   const print = (clientId = "") => {
-    flushSync(() => setPrintClientId(clientId));
+    flushSync(() => {
+      setInvoicePrint(false);
+      setPrintClientId(clientId);
+    });
+    window.print();
+  };
+  const printInvoices = () => {
+    flushSync(() => setInvoicePrint(true));
     window.print();
   };
   const combined = groupStatement(data, invoiceViews, picked, month);
@@ -170,6 +186,15 @@ export function GroupedStatement({
                     Print / Save PDF
                   </Button>
                 ) : null}
+                {!separate ? (
+                  <Button
+                    variant="outline"
+                    disabled={!picked.length || !billingClient}
+                    onClick={printInvoices}
+                  >
+                    Invoice statement
+                  </Button>
+                ) : null}
                 <Button variant="outline" disabled={!picked.length} onClick={download}>
                   Export combined CSV
                 </Button>
@@ -252,9 +277,11 @@ export function GroupedStatement({
           ))
         )}
       </div>
-      {printClients.length > 0 && printBilling
-        ? renderPrint(printClients, month, printBilling)
-        : null}
+      {invoicePrint && !separate && picked.length > 0 && billingClient
+        ? renderInvoicePrint(picked, billingClient)
+        : printClients.length > 0 && printBilling
+          ? renderPrint(printClients, month, printBilling)
+          : null}
     </>
   );
 }

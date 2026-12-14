@@ -23,6 +23,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatMoney } from "@/lib/ledger/calc";
+import { useLedger } from "@/lib/ledger/store";
+import { buildDerivedSiteRows, type DerivedSiteRow } from "@/lib/siteSheet/fromLedger";
 import { unwrap } from "@/lib/unwrap";
 import { errorMessage } from "@/lib/payroll/queries";
 import {
@@ -156,6 +158,48 @@ function EditCell({
   );
 }
 
+function DerivedRow({ row, showDelete }: { row: DerivedSiteRow; showDelete: boolean }) {
+  const credit = row.source === "credit-note";
+  const money = (n: number) => (
+    <span className={n < 0 ? "text-destructive" : undefined}>{formatMoney(n)}</span>
+  );
+  return (
+    <TR>
+      <TD className="min-w-64">
+        <div className="flex items-start gap-2">
+          <span
+            className={`mt-0.5 shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-medium ${
+              credit
+                ? "border-warning/25 bg-warning-soft text-warning"
+                : "border-info/25 bg-info-soft text-info"
+            }`}
+          >
+            {credit ? "Credit note" : "Invoice"}
+          </span>
+          <span className="text-[13px]">{row.siteName || "—"}</span>
+        </div>
+      </TD>
+      <TD mono align="right">
+        {row.hours != null ? row.hours.toFixed(2) : ""}
+      </TD>
+      <TD mono align="right">
+        {row.rate != null ? formatMoney(row.rate) : ""}
+      </TD>
+      <TD mono align="right">
+        {money(row.amountExVat)}
+      </TD>
+      <TD mono align="right">
+        {money(row.vatAmount)}
+      </TD>
+      <TD mono align="right">
+        {money(row.amountIncVat)}
+      </TD>
+      <TD className="min-w-36 text-[13px]">{row.invoiceNumber}</TD>
+      {showDelete ? <TD /> : null}
+    </TR>
+  );
+}
+
 function SiteSheetContent() {
   const { can } = usePermissions();
   const qc = useQueryClient();
@@ -169,7 +213,24 @@ function SiteSheetContent() {
     queryKey: KEY,
     queryFn: () => unwrap(listSiteRows()) as Promise<SiteSheetRow[]>,
   });
-  const all = useMemo(() => data ?? [], [data]);
+  const manual = useMemo(() => data ?? [], [data]);
+
+  // Rows that come straight from invoices and credit notes (read-only, never saved here).
+  const { data: ledger, invoiceViews } = useLedger();
+  const derived = useMemo(
+    () =>
+      buildDerivedSiteRows({
+        invoiceViews,
+        creditNotes: ledger.creditNotes,
+        clients: ledger.clients,
+        existingNumbers: manual.map((r) => r.invoiceNumber),
+      }),
+    [invoiceViews, ledger.creditNotes, ledger.clients, manual],
+  );
+  const all = useMemo<(SiteSheetRow | DerivedSiteRow)[]>(
+    () => [...manual, ...derived],
+    [manual, derived],
+  );
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -280,7 +341,7 @@ function SiteSheetContent() {
       <Panel>
         <PanelHeader
           title="Site Sheet"
-          description={`${rows.length} of ${all.length} rows`}
+          description={`${rows.length} of ${all.length} rows${derived.length ? ` · ${derived.length} from invoices & credit notes` : ""}`}
           actions={
             <>
               <ExportMenu
@@ -362,7 +423,10 @@ function SiteSheetContent() {
                 </TR>
               </THead>
               <TBody>
-                {rows.map((r) => (
+                {rows.map((r) =>
+                  "source" in r ? (
+                    <DerivedRow key={r.id} row={r} showDelete={can("siteSheet", "delete")} />
+                  ) : (
                   <TR key={r.id}>
                     <TD className="min-w-64 !p-1">
                       <EditCell row={r} field="siteName" disabled={!canEdit} onSave={saveCell} />
@@ -431,7 +495,8 @@ function SiteSheetContent() {
                       </TD>
                     ) : null}
                   </TR>
-                ))}
+                  ),
+                )}
                 <TR className="bg-surface-muted font-semibold hover:bg-surface-muted">
                   <TD>Total</TD>
                   <TD mono align="right">
