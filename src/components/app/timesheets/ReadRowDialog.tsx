@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { RowResultBadge } from "@/components/app/timesheets/badges";
 import { formatMoney } from "@/lib/ledger/calc";
 import { fmtDate, fmtDiff, fmtHours, type SheetRow } from "@/lib/timesheets/data";

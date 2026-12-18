@@ -6,7 +6,7 @@ import {
 import { createServerFn } from "@tanstack/react-start";
 import { eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { money, vatPercent, hoursAmount } from "../server/limits";
+import { money, vatPercent, hoursAmount } from "../limits";
 import { db, withTransaction } from "../server/db";
 import { invoices, invoiceLineItems, settings } from "../../../drizzle/schema";
 import { requirePermission } from "../server/auth";

@@ -129,9 +129,11 @@ export async function importShiftRows(db: Db, data: ShiftChunkArgs): Promise<Shi
     const sid = staffIdFor(s, data.source);
     recInfo.set(
       s.id,
-      `${s.name || "(no name)"} [${[s.rssId && `RSS ${s.rssId}`, s.essId && `ESS ${s.essId}`, s.ni && `NI ${s.ni}`]
-        .filter(Boolean)
-        .join(", ") || "no ID/NI"}]`,
+      `${s.name || "(no name)"} [${
+        [s.rssId && `RSS ${s.rssId}`, s.essId && `ESS ${s.essId}`, s.ni && `NI ${s.ni}`]
+          .filter(Boolean)
+          .join(", ") || "no ID/NI"
+      }]`,
     );
     if (sid) recsById.set(sid, [...(recsById.get(sid) ?? []), s.id]);
     if (s.ni) recsByNi.set(normNi(s.ni), [...(recsByNi.get(normNi(s.ni)) ?? []), s.id]);

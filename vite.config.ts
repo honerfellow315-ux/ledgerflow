@@ -2,13 +2,11 @@ import { defineConfig } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import tsConfigPaths from "vite-tsconfig-paths";
 import { nitro } from "nitro/vite";
 
 export default defineConfig(({ command }) => ({
   plugins: [
     tailwindcss(),
-    tsConfigPaths({ projects: ["./tsconfig.json"] }),
     tanstackStart({
       importProtection: {
         behavior: "error",
@@ -25,6 +23,7 @@ export default defineConfig(({ command }) => ({
     viteReact(),
   ],
   resolve: {
+    tsconfigPaths: true,
     dedupe: [
       "react",
       "react-dom",
@@ -34,6 +33,11 @@ export default defineConfig(({ command }) => ({
       "@tanstack/query-core",
       "lucide-react",
     ],
+  },
+  build: {
+    // Big libs (recharts, pdfjs, exceljs) are expected to be large chunks.
+    chunkSizeWarningLimit: 2000,
+    rolldownOptions: { checks: { pluginTimings: false } },
   },
   optimizeDeps: {
     include: ["lucide-react"],

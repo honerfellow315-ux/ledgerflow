@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { money as zMoney } from "../server/limits";
+import { money as zMoney } from "../limits";
 import { db } from "../server/db";
 import { expenses } from "../../../drizzle/schema";
 import { requirePermission } from "../server/auth";

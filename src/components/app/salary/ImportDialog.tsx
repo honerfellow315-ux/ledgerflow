@@ -164,10 +164,10 @@ function Notice({
     tone === "danger"
       ? "border-destructive/40 bg-destructive/10 text-destructive"
       : tone === "warn"
-      ? "border-warning/30 bg-warning-soft text-warning"
-      : tone === "ok"
-        ? "border-success/30 bg-success-soft text-success"
-        : "border-border bg-surface-muted/60 text-muted-foreground";
+        ? "border-warning/30 bg-warning-soft text-warning"
+        : tone === "ok"
+          ? "border-success/30 bg-success-soft text-success"
+          : "border-border bg-surface-muted/60 text-muted-foreground";
   return <div className={`rounded-md border px-3 py-2 text-[12px] ${cls}`}>{children}</div>;
 }
 
@@ -550,7 +550,9 @@ function ShiftImport({
           </div>
           <div className="grid gap-2 text-[12px] sm:grid-cols-2">
             <div className="rounded-md border border-border bg-surface px-3 py-2">
-              <div className="text-muted-foreground">Already in {formatMonthLabel(month)} ({source})</div>
+              <div className="text-muted-foreground">
+                Already in {formatMonthLabel(month)} ({source})
+              </div>
               <div className="font-semibold text-foreground">
                 {existing
                   ? existingCount > 0
@@ -571,8 +573,8 @@ function ShiftImport({
             <Notice tone="warn">
               This file has far fewer shifts ({toImport.length}) than the sheet already holds (
               {existingCount}). It looks like a few extra shifts, not the full month.{" "}
-              <strong>Use Add</strong>. Replace would delete {existingCount - toImport.length} shifts
-              that are not in this file.
+              <strong>Use Add</strong>. Replace would delete {existingCount - toImport.length}{" "}
+              shifts that are not in this file.
             </Notice>
           ) : null}
 
@@ -620,7 +622,8 @@ function ShiftImport({
               {existingCount > 0
                 ? `The ${existingCount} existing ${source} shifts stay. Up to ${toImport.length} shifts from this file are added (exact duplicates are skipped). `
                 : `First ${source} import for this month. Nothing will be deleted. `}
-              A person who also has a hand-typed {source} amount gets it recalculated from their shifts.
+              A person who also has a hand-typed {source} amount gets it recalculated from their
+              shifts.
             </Notice>
           ) : (
             <div className="space-y-2">
@@ -642,7 +645,7 @@ function ShiftImport({
                 )}
               </Notice>
               {existingCount > 0 ? (
-                <Field label='Type REPLACE to confirm'>
+                <Field label="Type REPLACE to confirm">
                   <Input
                     value={confirmText}
                     onChange={(e) => setConfirmText(e.target.value)}

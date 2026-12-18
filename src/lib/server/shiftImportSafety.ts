@@ -150,7 +150,9 @@ export async function undoLastImport(
   if (!b) throw new Error(`There is no ${source} import to undo for this month.`);
 
   // 1) shifts back exactly as they were
-  await db.execute(sql`DELETE FROM salary_shifts WHERE period_id = ${periodId} AND source = ${source}`);
+  await db.execute(
+    sql`DELETE FROM salary_shifts WHERE period_id = ${periodId} AND source = ${source}`,
+  );
   await db.execute(sql`
     INSERT INTO salary_shifts
       (id, period_id, source, staff_id, employee_id, employee_name, ni, date,

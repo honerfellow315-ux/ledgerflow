@@ -152,10 +152,7 @@ export function AddStaffDialog({
             </div>
 
             <div className="flex items-center gap-3">
-              <label
-                htmlFor="add-staff-start-date"
-                className="text-[13px] text-muted-foreground"
-              >
+              <label htmlFor="add-staff-start-date" className="text-[13px] text-muted-foreground">
                 Start date in {companyName}
               </label>
               <Input

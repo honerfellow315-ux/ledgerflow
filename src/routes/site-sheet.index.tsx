@@ -427,74 +427,74 @@ function SiteSheetContent() {
                   "source" in r ? (
                     <DerivedRow key={r.id} row={r} showDelete={can("siteSheet", "delete")} />
                   ) : (
-                  <TR key={r.id}>
-                    <TD className="min-w-64 !p-1">
-                      <EditCell row={r} field="siteName" disabled={!canEdit} onSave={saveCell} />
-                    </TD>
-                    <TD className="!p-1">
-                      <EditCell
-                        row={r}
-                        field="hours"
-                        align="right"
-                        disabled={!canEdit}
-                        onSave={saveCell}
-                      />
-                    </TD>
-                    <TD className="!p-1">
-                      <EditCell
-                        row={r}
-                        field="rate"
-                        align="right"
-                        disabled={!canEdit}
-                        onSave={saveCell}
-                      />
-                    </TD>
-                    <TD className="!p-1">
-                      <EditCell
-                        row={r}
-                        field="amountExVat"
-                        align="right"
-                        disabled={!canEdit}
-                        onSave={saveCell}
-                      />
-                    </TD>
-                    <TD className="!p-1">
-                      <EditCell
-                        row={r}
-                        field="vatAmount"
-                        align="right"
-                        disabled={!canEdit}
-                        onSave={saveCell}
-                      />
-                    </TD>
-                    <TD className="!p-1">
-                      <EditCell
-                        row={r}
-                        field="amountIncVat"
-                        align="right"
-                        disabled={!canEdit}
-                        onSave={saveCell}
-                      />
-                    </TD>
-                    <TD className="min-w-36 !p-1">
-                      <EditCell
-                        row={r}
-                        field="invoiceNumber"
-                        disabled={!canEdit}
-                        onSave={saveCell}
-                      />
-                    </TD>
-                    {can("siteSheet", "delete") ? (
-                      <TD align="right">
-                        <IconAction
-                          tone="danger"
-                          icon={Trash2}
-                          label="Delete row"
-                          onClick={() => setToDelete(r)}
+                    <TR key={r.id}>
+                      <TD className="min-w-64 !p-1">
+                        <EditCell row={r} field="siteName" disabled={!canEdit} onSave={saveCell} />
+                      </TD>
+                      <TD className="!p-1">
+                        <EditCell
+                          row={r}
+                          field="hours"
+                          align="right"
+                          disabled={!canEdit}
+                          onSave={saveCell}
                         />
                       </TD>
-                    ) : null}
-                  </TR>
+                      <TD className="!p-1">
+                        <EditCell
+                          row={r}
+                          field="rate"
+                          align="right"
+                          disabled={!canEdit}
+                          onSave={saveCell}
+                        />
+                      </TD>
+                      <TD className="!p-1">
+                        <EditCell
+                          row={r}
+                          field="amountExVat"
+                          align="right"
+                          disabled={!canEdit}
+                          onSave={saveCell}
+                        />
+                      </TD>
+                      <TD className="!p-1">
+                        <EditCell
+                          row={r}
+                          field="vatAmount"
+                          align="right"
+                          disabled={!canEdit}
+                          onSave={saveCell}
+                        />
+                      </TD>
+                      <TD className="!p-1">
+                        <EditCell
+                          row={r}
+                          field="amountIncVat"
+                          align="right"
+                          disabled={!canEdit}
+                          onSave={saveCell}
+                        />
+                      </TD>
+                      <TD className="min-w-36 !p-1">
+                        <EditCell
+                          row={r}
+                          field="invoiceNumber"
+                          disabled={!canEdit}
+                          onSave={saveCell}
+                        />
+                      </TD>
+                      {can("siteSheet", "delete") ? (
+                        <TD align="right">
+                          <IconAction
+                            tone="danger"
+                            icon={Trash2}
+                            label="Delete row"
+                            onClick={() => setToDelete(r)}
+                          />
+                        </TD>
+                      ) : null}
+                    </TR>
                   ),
                 )}
                 <TR className="bg-surface-muted font-semibold hover:bg-surface-muted">

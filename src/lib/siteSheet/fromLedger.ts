@@ -10,7 +10,13 @@
  * - Fixed amount invoice -> one row.
  * - Credit note (issued / applied) -> one row with negative amounts.
  */
-import { creditNoteVat, hasPayrollSplit, payrollValue, round2, type InvoiceView } from "@/lib/ledger/calc";
+import {
+  creditNoteVat,
+  hasPayrollSplit,
+  payrollValue,
+  round2,
+  type InvoiceView,
+} from "@/lib/ledger/calc";
 import type { Client, CreditNote } from "@/lib/ledger/types";
 import type { SiteSheetRow } from "./excel";
 

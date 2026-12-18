@@ -236,7 +236,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     content.style.transform = "";
     // transitionend is the normal exit; the timer covers an interrupted transition.
     settleTimer.current = window.setTimeout(settle, 260);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collapsed]);
 
   useEffect(() => () => window.clearTimeout(settleTimer.current), []);
