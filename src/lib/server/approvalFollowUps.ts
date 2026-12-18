@@ -1,10 +1,10 @@
 /**
  * Approval follow-ups, server side (no auth here; actions/approvalFollowUps.ts wraps it).
- * An invoice counts as unapproved when its `approved` flag is false (the same flag the
- * Invoices screen uses). Totals are worked out with buildInvoiceViews, like everywhere else.
+ * Every invoice of a live client is one row, approved or not. An invoice counts as unapproved
+ * when its `approved` flag is false (the same flag the Invoices screen uses). Totals are worked
+ * out with buildInvoiceViews, like everywhere else.
  */
-import { isNull } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "./db";
 import { clients, creditNotes, invoices, payments } from "../../../drizzle/schema";
 import { stripNullsAll } from "./normalize";
@@ -12,21 +12,16 @@ import { buildInvoiceViews, round2 } from "../ledger/calc";
 import type { Client, CreditNote, Invoice, Payment } from "../ledger/types";
 import { followState } from "../followUps/data";
 import { londonToday } from "./followUps";
-import {
-  WAIT_BUCKETS,
-  type ApprovalClient,
-  type ClientInvoice,
-  type UnapprovedInvoice,
-} from "../approvalFollowUps/data";
+import { WAIT_BUCKETS, type ApprovalRow } from "../approvalFollowUps/data";
 
 export interface ApprovalSet {
   today: string;
+  /** One row per invoice (approved and unapproved). */
+  rows: ApprovalRow[];
   approved: { count: number; amount: number };
   unapproved: { count: number; amount: number };
-  clients: (ApprovalClient & {
-    invoices: UnapprovedInvoice[];
-    allInvoices: ClientInvoice[];
-  })[];
+  /** How many different clients have at least one unapproved invoice. */
+  clientCount: number;
   /** Unapproved amount by days waiting. */
   buckets: number[];
 }
@@ -38,133 +33,139 @@ function daysBetween(from: string, to: string): number {
   return Math.max(0, Math.floor((b - a) / 86_400_000));
 }
 
-export async function loadApprovals(): Promise<ApprovalSet> {
+/** `onlyClientId` limits the work to one client (used for one invoice's details). */
+export async function loadApprovals(onlyClientId?: string): Promise<ApprovalSet> {
   const today = londonToday();
   const invRows = stripNullsAll(
-    await db.select().from(invoices).where(isNull(invoices.deletedAt)),
+    await db
+      .select()
+      .from(invoices)
+      .where(
+        and(
+          isNull(invoices.deletedAt),
+          onlyClientId ? eq(invoices.clientId, onlyClientId) : undefined,
+        ),
+      ),
   ) as unknown as Invoice[];
   const payRows = stripNullsAll(
-    await db.select().from(payments).where(isNull(payments.deletedAt)),
+    await db
+      .select()
+      .from(payments)
+      .where(
+        and(
+          isNull(payments.deletedAt),
+          onlyClientId ? eq(payments.clientId, onlyClientId) : undefined,
+        ),
+      ),
   ) as unknown as Payment[];
   const cnRows = stripNullsAll(
-    await db.select().from(creditNotes).where(isNull(creditNotes.deletedAt)),
+    await db
+      .select()
+      .from(creditNotes)
+      .where(
+        and(
+          isNull(creditNotes.deletedAt),
+          onlyClientId ? eq(creditNotes.clientId, onlyClientId) : undefined,
+        ),
+      ),
   ) as unknown as CreditNote[];
   const clientRows = stripNullsAll(
-    await db.select().from(clients).where(isNull(clients.deletedAt)),
+    await db
+      .select()
+      .from(clients)
+      .where(
+        and(isNull(clients.deletedAt), onlyClientId ? eq(clients.id, onlyClientId) : undefined),
+      ),
   ) as unknown as Client[];
 
   // Invoices of a deleted client are not shown anywhere else, so they are left out here too.
   const live = new Set(clientRows.map((c) => c.id));
+  const nameBy = new Map(clientRows.map((c) => [c.id, c.name]));
   const views = buildInvoiceViews(
     invRows.filter((i) => live.has(i.clientId)),
     payRows,
     clientRows,
     cnRows,
   );
-  const approvedViews = views.filter((v) => v.approved);
-  const unapprovedViews = views.filter((v) => !v.approved);
 
   const stateRes = await db.execute(
-    sql`SELECT client_id, next_follow_up, promised_date FROM approval_follow_up_state`,
+    sql`SELECT invoice_id, next_follow_up, promised_date FROM approval_follow_up_invoice_state`,
   );
   const stateBy = new Map(
     (
       stateRes.rows as {
-        client_id: string;
+        invoice_id: string;
         next_follow_up: string | null;
         promised_date: string | null;
       }[]
-    ).map((r) => [r.client_id, r]),
+    ).map((r) => [r.invoice_id, r]),
   );
   const contactRes = await db.execute(sql`
-    SELECT DISTINCT ON (client_id) client_id, method, note, at,
-           count(*) OVER (PARTITION BY client_id)::int AS n
-    FROM approval_follow_up_contacts ORDER BY client_id, at DESC`);
+    SELECT DISTINCT ON (invoice_id) invoice_id, method, note, at,
+           count(*) OVER (PARTITION BY invoice_id)::int AS n
+    FROM approval_follow_up_contacts
+    WHERE invoice_id IS NOT NULL
+    ORDER BY invoice_id, at DESC`);
   const contactBy = new Map(
     (
       contactRes.rows as {
-        client_id: string;
+        invoice_id: string;
         method: string;
         note: string;
         at: Date | string;
         n: number;
       }[]
-    ).map((r) => [r.client_id, r]),
+    ).map((r) => [r.invoice_id, r]),
   );
 
-  const byClient = new Map<string, typeof unapprovedViews>();
-  for (const v of unapprovedViews)
-    byClient.set(v.clientId, [...(byClient.get(v.clientId) ?? []), v]);
-
-  const viewsByClient = new Map<string, typeof views>();
-  for (const v of views)
-    viewsByClient.set(v.clientId, [...(viewsByClient.get(v.clientId) ?? []), v]);
-
-  const out: ApprovalSet["clients"] = [];
-  for (const c of clientRows) {
-    const list = byClient.get(c.id);
-    if (!list || list.length === 0) continue;
-    const st = stateBy.get(c.id);
-    const ct = contactBy.get(c.id);
+  const rows: ApprovalRow[] = views.map((v) => {
+    const st = stateBy.get(v.id);
+    const ct = contactBy.get(v.id);
+    const approved = Boolean(v.approved);
     const promised = st?.promised_date ?? null;
-    const items: UnapprovedInvoice[] = list
-      .map((v) => ({
-        id: v.id,
-        number: v.number,
-        invoiceDate: v.invoiceDate,
-        total: v.total,
-        outstanding: v.outstanding,
-        status: v.status,
-        daysWaiting: daysBetween(v.invoiceDate, today),
-      }))
-      .sort((a, b) => b.daysWaiting - a.daysWaiting);
-    out.push({
-      id: c.id,
-      client: c.name,
-      amount: round2(items.reduce((a, i) => a + i.total, 0)),
-      invoiceCount: items.length,
-      oldest: Math.max(...items.map((i) => i.daysWaiting)),
+    return {
+      id: v.id,
+      clientId: v.clientId,
+      client: nameBy.get(v.clientId) ?? "",
+      number: v.number,
+      invoiceDate: v.invoiceDate,
+      approved,
+      total: v.total,
+      outstanding: v.outstanding,
+      status: v.status,
+      daysWaiting: daysBetween(v.invoiceDate, today),
       nextFollowUp: st?.next_follow_up ?? null,
       promisedDate: promised,
-      promiseMissed: promised !== null && promised < today,
+      promiseMissed: !approved && promised !== null && promised < today,
       state: followState(st?.next_follow_up ?? null, today),
       contactCount: ct?.n ?? 0,
       lastContact: ct
         ? { method: ct.method, note: ct.note, at: new Date(ct.at).toISOString() }
         : null,
-      invoices: items,
-      allInvoices: (viewsByClient.get(c.id) ?? [])
-        .map((v) => ({
-          id: v.id,
-          number: v.number,
-          invoiceDate: v.invoiceDate,
-          total: v.total,
-          outstanding: v.outstanding,
-          status: v.status,
-          daysWaiting: daysBetween(v.invoiceDate, today),
-          approved: Boolean(v.approved),
-        }))
-        .sort(
-          (a, b) => b.invoiceDate.localeCompare(a.invoiceDate) || b.number.localeCompare(a.number),
-        ),
-    });
-  }
+    };
+  });
 
-  const waits = unapprovedViews.map((v) => [daysBetween(v.invoiceDate, today), v.total] as const);
+  const approvedRows = rows.filter((r) => r.approved);
+  const unapprovedRows = rows.filter((r) => !r.approved);
   const buckets = WAIT_BUCKETS.map((b) =>
-    round2(waits.filter(([d]) => d >= b.min && d <= b.max).reduce((a, [, amt]) => a + amt, 0)),
+    round2(
+      unapprovedRows
+        .filter((r) => r.daysWaiting >= b.min && r.daysWaiting <= b.max)
+        .reduce((a, r) => a + r.total, 0),
+    ),
   );
   return {
     today,
+    rows,
     approved: {
-      count: approvedViews.length,
-      amount: round2(approvedViews.reduce((a, v) => a + v.total, 0)),
+      count: approvedRows.length,
+      amount: round2(approvedRows.reduce((a, r) => a + r.total, 0)),
     },
     unapproved: {
-      count: unapprovedViews.length,
-      amount: round2(unapprovedViews.reduce((a, v) => a + v.total, 0)),
+      count: unapprovedRows.length,
+      amount: round2(unapprovedRows.reduce((a, r) => a + r.total, 0)),
     },
-    clients: out,
+    clientCount: new Set(unapprovedRows.map((r) => r.clientId)).size,
     buckets,
   };
 }

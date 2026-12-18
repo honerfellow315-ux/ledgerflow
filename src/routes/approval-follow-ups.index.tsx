@@ -17,11 +17,19 @@ import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Pane
 import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { SummaryCard } from "@/components/app/SummaryCard";
+import { MonthFilter } from "@/components/app/MonthFilter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Pill } from "@/components/app/timesheets/badges";
 import {
-  ApprovalClientDetailDialog,
+  ApprovalInvoiceDetailDialog,
   LogApprovalFollowUpDialog,
   type ApprovalFollowUpInput,
 } from "@/components/app/followUps/ApprovalFollowUpDialogs";
@@ -29,11 +37,12 @@ import {
   listApprovalFollowUps,
   logApprovalFollowUp,
   type ApprovalFilter,
+  type ApprovalStatusFilter,
 } from "@/lib/actions/approvalFollowUps";
 import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
-import { WAIT_BUCKETS, waitTone, type ApprovalClient } from "@/lib/approvalFollowUps/data";
+import { WAIT_BUCKETS, waitTone, type ApprovalRow } from "@/lib/approvalFollowUps/data";
 
 export const Route = createFileRoute("/approval-follow-ups/")({
   head: () => ({
@@ -41,7 +50,7 @@ export const Route = createFileRoute("/approval-follow-ups/")({
       { title: "Approval Follow-ups — LedgerFlow" },
       {
         name: "description",
-        content: "See how many invoices are approved or unapproved, and chase the unapproved ones.",
+        content: "Every invoice, approved or not, with its own follow-up.",
       },
     ],
   }),
@@ -65,11 +74,14 @@ function ApprovalFollowUpsContent() {
   const qc = useQueryClient();
 
   const [filter, setFilter] = useState<ApprovalFilter>("all");
+  const [status, setStatus] = useState<ApprovalStatusFilter>("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [detail, setDetail] = useState<ApprovalClient | null>(null);
-  const [logging, setLogging] = useState<ApprovalClient | null>(null);
+  const [detail, setDetail] = useState<ApprovalRow | null>(null);
+  const [logging, setLogging] = useState<ApprovalRow | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -81,9 +93,21 @@ function ApprovalFollowUpsContent() {
   }, [q]);
 
   const listQ = useQuery({
-    queryKey: ["approvalFollowUps", "list", filter, search, page],
+    queryKey: ["approvalFollowUps", "list", filter, status, fromDate, toDate, search, page],
     queryFn: () =>
-      unwrap(listApprovalFollowUps({ data: { filter, search, page, pageSize: PAGE_SIZE } })),
+      unwrap(
+        listApprovalFollowUps({
+          data: {
+            filter,
+            status,
+            dateFrom: fromDate,
+            dateTo: toDate,
+            search,
+            page,
+            pageSize: PAGE_SIZE,
+          },
+        }),
+      ),
     enabled: ready && allowed,
     placeholderData: keepPreviousData,
   });
@@ -105,11 +129,11 @@ function ApprovalFollowUpsContent() {
     );
   }
 
-  async function save(c: ApprovalClient, input: ApprovalFollowUpInput) {
+  async function save(c: ApprovalRow, input: ApprovalFollowUpInput) {
     if (busy) return;
     setBusy(true);
     try {
-      await unwrap(logApprovalFollowUp({ data: { clientId: c.id, ...input } }));
+      await unwrap(logApprovalFollowUp({ data: { invoiceId: c.id, ...input } }));
       toast.success("Follow-up saved.");
       setLogging(null);
       await qc.invalidateQueries({ queryKey: ["approvalFollowUps"] });
@@ -150,8 +174,8 @@ function ApprovalFollowUpsContent() {
       <div>
         <h1 className="text-xl font-semibold text-foreground">Approval Follow-ups</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          See how many invoices are approved and how many are still unapproved. Chase the clients
-          with unapproved invoices and note every chase. Nothing is emailed from here.
+          Every invoice is listed here on its own, approved or not. Chase the client for each
+          invoice and note every chase. Nothing is emailed from here.
         </p>
       </div>
 
@@ -180,11 +204,11 @@ function ApprovalFollowUpsContent() {
           "due",
           sum?.due ? "warning" : "success",
         )}
-        {card("Will approve", sum?.promised ?? 0, "Gave an approval date", "promised", "default")}
+        {card("Promised", sum?.promised ?? 0, "Gave a date", "promised", "default")}
         {card(
           "Never chased",
           sum?.never ?? 0,
-          "No contact logged",
+          "No contact logged on the invoice",
           "never",
           sum?.never ? "warning" : "success",
         )}
@@ -217,8 +241,8 @@ function ApprovalFollowUpsContent() {
 
       <Panel>
         <PanelHeader
-          title="Clients"
-          description={`${total} of ${sum?.clients ?? 0} shown`}
+          title="Invoices"
+          description={`${total} of ${totalInvoices} shown`}
           actions={
             <FilterBar inline>
               <div className="relative">
@@ -226,16 +250,44 @@ function ApprovalFollowUpsContent() {
                 <Input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search clients"
+                  placeholder="Search client or invoice"
                   className="h-9 w-44 pl-8"
                 />
               </div>
-              {filter !== "all" || q ? (
+              <Select
+                value={status}
+                onValueChange={(v) => {
+                  setStatus(v as ApprovalStatusFilter);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="h-8 w-36 text-[13px]" aria-label="Approval status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All invoices</SelectItem>
+                  <SelectItem value="unapproved">Unapproved</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                </SelectContent>
+              </Select>
+              <MonthFilter
+                from={fromDate}
+                to={toDate}
+                onChange={(a, b) => {
+                  setFromDate(a);
+                  setToDate(b);
+                  setPage(1);
+                }}
+              />
+              {filter !== "all" || status !== "all" || fromDate || toDate || q ? (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => {
                     setFilter("all");
+                    setStatus("all");
+                    setFromDate("");
+                    setToDate("");
                     setQ("");
                     setPage(1);
                   }}
@@ -255,25 +307,28 @@ function ApprovalFollowUpsContent() {
           />
         ) : rows.length === 0 ? (
           <EmptyState
-            title={(sum?.clients ?? 0) === 0 ? "Everything is approved" : "No clients here"}
+            title={totalInvoices === 0 ? "No invoices yet" : "No invoices here"}
             description={
-              (sum?.clients ?? 0) === 0
-                ? "There are no unapproved invoices to follow up."
+              totalInvoices === 0
+                ? "Invoices show up here as soon as they are created."
                 : "Change the filter or search."
             }
           />
         ) : (
           <>
             <TableWrap>
-              <Table className="min-w-[1020px]">
+              <Table className="min-w-[1280px]">
                 <THead>
                   <TR>
                     <TH>Client</TH>
-                    <TH align="right">Unapproved</TH>
+                    <TH>Invoice</TH>
+                    <TH>Invoice date</TH>
+                    <TH>Approval</TH>
+                    <TH align="right">Total</TH>
                     <TH>Waiting</TH>
                     <TH>Last contact</TH>
                     <TH>Follow up</TH>
-                    <TH>Will approve</TH>
+                    <TH>Promised</TH>
                     <TH align="right">Action</TH>
                   </TR>
                 </THead>
@@ -281,11 +336,24 @@ function ApprovalFollowUpsContent() {
                   {rows.map((c) => (
                     <TR key={c.id} onClick={() => setDetail(c)}>
                       <TD className="font-medium">{c.client}</TD>
+                      <TD className="font-medium">{c.number}</TD>
+                      <TD>{formatDate(c.invoiceDate)}</TD>
+                      <TD>
+                        {c.approved ? (
+                          <Pill tone="good">Approved</Pill>
+                        ) : (
+                          <Pill tone="warn">Unapproved</Pill>
+                        )}
+                      </TD>
                       <TD align="right" mono>
-                        {formatMoney(c.amount)}
+                        {formatMoney(c.total)}
                       </TD>
                       <TD>
-                        <Pill tone={waitTone(c.oldest)}>{c.oldest} days</Pill>
+                        {c.approved ? (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        ) : (
+                          <Pill tone={waitTone(c.daysWaiting)}>{c.daysWaiting} days</Pill>
+                        )}
                       </TD>
                       <TD className="max-w-[260px]">
                         {c.lastContact ? (
@@ -330,7 +398,7 @@ function ApprovalFollowUpsContent() {
                         >
                           <Link
                             to="/statements"
-                            search={{ client: c.id }}
+                            search={{ client: c.clientId }}
                             aria-label={`Open statement for ${c.client}`}
                             title="Open statement"
                             className="lf-iconact"
@@ -379,14 +447,14 @@ function ApprovalFollowUpsContent() {
         )}
       </Panel>
 
-      <ApprovalClientDetailDialog
-        client={detail}
+      <ApprovalInvoiceDetailDialog
+        invoice={detail}
         canLog={canLog}
         onClose={() => setDetail(null)}
         onLog={(c) => setLogging(c)}
       />
       <LogApprovalFollowUpDialog
-        client={logging}
+        invoice={logging}
         busy={busy}
         onClose={() => setLogging(null)}
         onSave={(id, input) => {

@@ -3,12 +3,13 @@
 -- It combines the two NEW migrations of this release, in the correct order:
 --   1. company-access-migration.sql       (per-user company access)
 --   2. follow-ups-per-invoice-migration.sql (overdue follow-ups per invoice)
+--   3. approval follow-ups per invoice (Approval Follow-ups screen, one row per invoice)
 --
 -- Safe to run more than once (IF NOT EXISTS everywhere).
 -- It only ADDS columns and tables. It never deletes or changes existing rows,
 -- never drops anything. Run it BEFORE deploying the new code.
--- Requires the older follow-ups-migration.sql to have been run already
--- (it was, because the Follow-ups screen already worked).
+-- Requires the older follow-ups-migration.sql and approval-follow-ups-migration.sql to have
+-- been run already (they were, because both Follow-ups screens already worked).
 -- ============================================================================
 
 BEGIN;
@@ -40,5 +41,27 @@ CREATE TABLE IF NOT EXISTS follow_up_invoice_state (
   promised_date  text,
   updated_at     timestamptz NOT NULL DEFAULT now()
 );
+
+-- ---------- 3. Approval follow-ups per invoice ----------
+ALTER TABLE approval_follow_up_contacts
+  ADD COLUMN IF NOT EXISTS invoice_id text REFERENCES invoices(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS approval_follow_up_contacts_invoice_idx
+  ON approval_follow_up_contacts (invoice_id, at DESC);
+
+CREATE TABLE IF NOT EXISTS approval_follow_up_invoice_state (
+  invoice_id     text PRIMARY KEY REFERENCES invoices(id) ON DELETE CASCADE,
+  next_follow_up text,
+  promised_date  text,
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
+-- Keep the dates already set for a client: copy them onto that client's invoices that are
+-- still unapproved (only adds rows, never overwrites one).
+INSERT INTO approval_follow_up_invoice_state (invoice_id, next_follow_up, promised_date)
+SELECT i.id, s.next_follow_up, s.promised_date
+FROM approval_follow_up_state s
+JOIN invoices i ON i.client_id = s.client_id AND i.deleted_at IS NULL AND i.approved = false
+WHERE s.next_follow_up IS NOT NULL OR s.promised_date IS NOT NULL
+ON CONFLICT (invoice_id) DO NOTHING;
 
 COMMIT;

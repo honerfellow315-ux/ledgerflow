@@ -1,16 +1,23 @@
 /**
  * Approval follow-ups: types and small rules shared by the screen and the server.
- * Same idea as the overdue Follow-ups, but for invoices that are still UNAPPROVED:
- * note every chase and keep track of when the client said they will approve.
- * No emails are sent. The figures come from src/lib/server/approvalFollowUps.ts, which uses
- * the same invoice maths as the rest of the app (buildInvoiceViews).
+ * Same idea as the overdue Follow-ups: the list has ONE ROW PER INVOICE (approved or not), and every
+ * invoice is chased on its own: its own contact history, its own "follow up again on" date and
+ * its own promised date. No emails are sent. The figures come from
+ * src/lib/server/approvalFollowUps.ts, which uses the same invoice maths as the rest of the app
+ * (buildInvoiceViews).
  */
 import type { InvoiceStatus } from "../ledger/types";
+import type { Contact, FollowState } from "../followUps/data";
 
-export interface UnapprovedInvoice {
+/** One row of the list: a single invoice, never merged with the client's other invoices. */
+export interface ApprovalRow {
+  /** The invoice id. */
   id: string;
+  clientId: string;
+  client: string;
   number: string;
   invoiceDate: string;
+  approved: boolean;
   /** Invoice total including VAT. */
   total: number;
   /** What is still owed after payments and credit notes. */
@@ -18,39 +25,29 @@ export interface UnapprovedInvoice {
   status: InvoiceStatus;
   /** Whole days since the invoice date. */
   daysWaiting: number;
-}
-
-/** Any invoice of a client in the month-wise view, approved or not. */
-export interface ClientInvoice extends UnapprovedInvoice {
-  approved: boolean;
-}
-
-/** One row of the list: a client with at least one unapproved invoice. */
-export interface ApprovalClient {
-  id: string;
-  client: string;
-  /** Total of the client's unapproved invoices (inc VAT). */
-  amount: number;
-  invoiceCount: number;
-  /** Days the oldest unapproved invoice has been waiting. */
-  oldest: number;
   nextFollowUp: string | null;
-  /** The date the client said they will approve. */
+  /** The date the client said they will approve (or settle) this invoice. */
   promisedDate: string | null;
-  /** That date has passed and the invoices are still unapproved. */
+  /** The promised date has passed and the invoice is still unapproved. */
   promiseMissed: boolean;
-  state: "overdue" | "today" | "later" | "none";
+  state: FollowState;
   contactCount: number;
   lastContact: { method: string; at: string; note: string } | null;
 }
 
-export interface ClientApprovalFollowUp {
+export interface InvoiceApprovalFollowUp {
   id: string;
+  clientId: string;
   client: string;
-  invoices: UnapprovedInvoice[];
-  /** Every invoice of the client (approved and unapproved), newest first. */
-  allInvoices: ClientInvoice[];
-  contacts: { id: string; at: string; method: string; note: string; by: string }[];
+  number: string;
+  invoiceDate: string;
+  approved: boolean;
+  total: number;
+  outstanding: number;
+  status: InvoiceStatus;
+  daysWaiting: number;
+  /** This invoice's own chases, plus older chases made against the whole client. */
+  contacts: Contact[];
   /** How many contacts exist in all (the list shows the latest 100). */
   contactCount: number;
 }
