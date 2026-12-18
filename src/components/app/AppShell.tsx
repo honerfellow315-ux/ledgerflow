@@ -445,6 +445,8 @@ function AppHeader({ title, onMenu }: { title: string; onMenu: () => void }) {
   const overdueInvoices = invoiceViewsWithCredit.filter(
     (i) => i.effectiveOutstanding > 0.004 && i.ageing > 0,
   ).length;
+  const unapprovedInvoices = invoiceViewsWithCredit.filter((i) => !i.approved).length;
+  const alertCount = overdueInvoices + unapprovedInvoices;
   const showResults = query.trim().length >= 2;
 
   return (
@@ -502,7 +504,7 @@ function AppHeader({ title, onMenu }: { title: string; onMenu: () => void }) {
         <PopoverTrigger asChild>
           <button className="lf-icon-btn" aria-label="Notifications">
             <Bell />
-            {overdueInvoices > 0 ? <span className="lf-badge">{overdueInvoices}</span> : null}
+            {alertCount > 0 ? <span className="lf-badge">{alertCount}</span> : null}
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-72 p-0">
@@ -510,14 +512,32 @@ function AppHeader({ title, onMenu }: { title: string; onMenu: () => void }) {
             Notifications
           </p>
           <div className="space-y-1 p-3 text-[13px]">
-            {openInvoices === 0 && overdueInvoices === 0 ? (
+            {openInvoices === 0 && overdueInvoices === 0 && unapprovedInvoices === 0 ? (
               <p className="text-muted-foreground">No notifications.</p>
             ) : (
               <>
-                <p className="font-medium">
-                  {openInvoices} invoice{openInvoices === 1 ? "" : "s"} awaiting settlement
-                </p>
-                <p className="text-xs text-muted-foreground">{overdueInvoices} past the due date</p>
+                {unapprovedInvoices > 0 ? (
+                  <Link
+                    to="/invoices"
+                    search={{ approval: "unapproved" }}
+                    className="block rounded-md px-1 py-1 hover:bg-accent"
+                  >
+                    <p className="font-medium">
+                      {unapprovedInvoices} unapproved invoice{unapprovedInvoices === 1 ? "" : "s"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Waiting for approval</p>
+                  </Link>
+                ) : null}
+                {openInvoices > 0 || overdueInvoices > 0 ? (
+                  <div className="px-1 py-1">
+                    <p className="font-medium">
+                      {openInvoices} invoice{openInvoices === 1 ? "" : "s"} awaiting settlement
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {overdueInvoices} past the due date
+                    </p>
+                  </div>
+                ) : null}
               </>
             )}
           </div>

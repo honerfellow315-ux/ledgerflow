@@ -55,8 +55,14 @@ import type { Invoice, InvoiceStatus } from "@/lib/ledger/types";
 import type { InvoiceView } from "@/lib/ledger/calc";
 
 export const Route = createFileRoute("/invoices/")({
-  validateSearch: (search: Record<string, unknown>): { q?: string; client?: string } => {
-    const out: { q?: string; client?: string } = {};
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q?: string; client?: string; approval?: "approved" | "unapproved" } => {
+    const out: { q?: string; client?: string; approval?: "approved" | "unapproved" } = {};
+    const approvalParam = search["approval"];
+    if (approvalParam === "approved" || approvalParam === "unapproved") {
+      out.approval = approvalParam;
+    }
     const q = search["q"];
     const client = search["client"];
     if (typeof q === "string") out.q = q;
@@ -100,7 +106,7 @@ function InvoicesPageContent() {
   const { can } = usePermissions();
   const [query, setQuery] = useState(search.q ?? "");
   const [status, setStatus] = useState("all");
-  const [approval, setApproval] = useState("all");
+  const [approval, setApproval] = useState(search.approval ?? "all");
   const [clientId, setClientId] = useState(search.client ?? "all");
   const [companyId, setCompanyId] = useState("all");
   // "all" = every invoice; UNASSIGNED_END_CLIENT = invoices with no End Client.
@@ -168,6 +174,9 @@ function InvoicesPageContent() {
   useEffect(() => {
     setQuery(search.q ?? "");
   }, [search.q]);
+  useEffect(() => {
+    setApproval(search.approval ?? "all");
+  }, [search.approval]);
   useEffect(() => {
     setClientId(search.client ?? "all");
   }, [search.client]);

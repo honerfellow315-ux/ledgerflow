@@ -22,6 +22,7 @@ import {
   UserPlus,
   Receipt,
   ListChecks,
+  ShieldCheck,
   History,
   ChevronRight,
   type LucideIcon,
@@ -97,6 +98,12 @@ function DashboardContent() {
       pendingCount: invoiceViewsWithCredit.filter((i) => i.effectiveStatus !== "paid").length,
     };
   }, [invoiceViews, invoiceViewsWithCredit]);
+
+  // Invoices not yet approved (approval is separate from payment status).
+  const unapproved = useMemo(() => {
+    const rows = invoiceViewsWithCredit.filter((i) => !i.approved);
+    return { count: rows.length, total: round2(rows.reduce((s, i) => s + i.total, 0)) };
+  }, [invoiceViewsWithCredit]);
 
   const outstandingRows = useMemo(
     () =>
@@ -461,6 +468,21 @@ function DashboardContent() {
               value={String(totals.pendingCount)}
               sub="Partially paid or unpaid"
               pill={`${pct(totals.pendingCount, invoiceCount)}%`}
+              pillTone="warning"
+            />
+            <MiniStat
+              to="/invoices"
+              search={{ approval: "unapproved" }}
+              icon={ShieldCheck}
+              iconTint="bg-destructive/20 text-destructive border-destructive/25"
+              label="Unapproved Invoices"
+              value={String(unapproved.count)}
+              sub={
+                unapproved.count === 0
+                  ? "All invoices approved"
+                  : `${formatMoney(unapproved.total)} awaiting approval`
+              }
+              pill={`${pct(unapproved.count, invoiceCount)}%`}
               pillTone="warning"
             />
           </div>
@@ -1064,6 +1086,7 @@ function DashboardContent() {
 
 function MiniStat({
   to,
+  search,
   icon: Icon,
   iconTint,
   label,
@@ -1073,6 +1096,7 @@ function MiniStat({
   pillTone,
 }: {
   to: "/clients" | "/invoices";
+  search?: { approval: "unapproved" };
   icon: LucideIcon;
   iconTint: string;
   label: string;
@@ -1089,6 +1113,7 @@ function MiniStat({
   return (
     <Link
       to={to}
+      search={search as never}
       className="panel-interactive group flex flex-col gap-1.5 px-3.5 py-3"
       style={{ borderRadius: 16 }}
     >
