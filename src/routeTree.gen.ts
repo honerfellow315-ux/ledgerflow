@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ActivityLogIndexRouteImport } from './routes/activity-log.index'
+import { Route as ApprovalFollowUpsIndexRouteImport } from './routes/approval-follow-ups.index'
 import { Route as BankMatchIndexRouteImport } from './routes/bank-match.index'
 import { Route as ClientsIndexRouteImport } from './routes/clients.index'
 import { Route as ClientsClientIdRouteImport } from './routes/clients.$clientId'
@@ -45,6 +46,11 @@ const IndexRoute = IndexRouteImport.update({
 const ActivityLogIndexRoute = ActivityLogIndexRouteImport.update({
   id: '/activity-log/',
   path: '/activity-log/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApprovalFollowUpsIndexRoute = ApprovalFollowUpsIndexRouteImport.update({
+  id: '/approval-follow-ups/',
+  path: '/approval-follow-ups/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BankMatchIndexRoute = BankMatchIndexRouteImport.update({
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clients/$clientId': typeof ClientsClientIdRoute
   '/activity-log/': typeof ActivityLogIndexRoute
+  '/approval-follow-ups/': typeof ApprovalFollowUpsIndexRoute
   '/bank-match/': typeof BankMatchIndexRoute
   '/clients/': typeof ClientsIndexRoute
   '/companies/': typeof CompaniesIndexRoute
@@ -206,6 +213,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clients/$clientId': typeof ClientsClientIdRoute
   '/activity-log': typeof ActivityLogIndexRoute
+  '/approval-follow-ups': typeof ApprovalFollowUpsIndexRoute
   '/bank-match': typeof BankMatchIndexRoute
   '/clients': typeof ClientsIndexRoute
   '/companies': typeof CompaniesIndexRoute
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/clients/$clientId': typeof ClientsClientIdRoute
   '/activity-log/': typeof ActivityLogIndexRoute
+  '/approval-follow-ups/': typeof ApprovalFollowUpsIndexRoute
   '/bank-match/': typeof BankMatchIndexRoute
   '/clients/': typeof ClientsIndexRoute
   '/companies/': typeof CompaniesIndexRoute
@@ -267,6 +276,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clients/$clientId'
     | '/activity-log/'
+    | '/approval-follow-ups/'
     | '/bank-match/'
     | '/clients/'
     | '/companies/'
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clients/$clientId'
     | '/activity-log'
+    | '/approval-follow-ups'
     | '/bank-match'
     | '/clients'
     | '/companies'
@@ -325,6 +336,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clients/$clientId'
     | '/activity-log/'
+    | '/approval-follow-ups/'
     | '/bank-match/'
     | '/clients/'
     | '/companies/'
@@ -355,6 +367,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ClientsClientIdRoute: typeof ClientsClientIdRoute
   ActivityLogIndexRoute: typeof ActivityLogIndexRoute
+  ApprovalFollowUpsIndexRoute: typeof ApprovalFollowUpsIndexRoute
   BankMatchIndexRoute: typeof BankMatchIndexRoute
   ClientsIndexRoute: typeof ClientsIndexRoute
   CompaniesIndexRoute: typeof CompaniesIndexRoute
@@ -395,6 +408,13 @@ declare module '@tanstack/react-router' {
       path: '/activity-log'
       fullPath: '/activity-log/'
       preLoaderRoute: typeof ActivityLogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/approval-follow-ups/': {
+      id: '/approval-follow-ups/'
+      path: '/approval-follow-ups'
+      fullPath: '/approval-follow-ups/'
+      preLoaderRoute: typeof ApprovalFollowUpsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bank-match/': {
@@ -579,6 +599,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClientsClientIdRoute: ClientsClientIdRoute,
   ActivityLogIndexRoute: ActivityLogIndexRoute,
+  ApprovalFollowUpsIndexRoute: ApprovalFollowUpsIndexRoute,
   BankMatchIndexRoute: BankMatchIndexRoute,
   ClientsIndexRoute: ClientsIndexRoute,
   CompaniesIndexRoute: CompaniesIndexRoute,

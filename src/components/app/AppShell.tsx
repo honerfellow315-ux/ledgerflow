@@ -23,6 +23,7 @@ import {
   Landmark,
   FileBadge,
   BellRing,
+  Hourglass,
   LogOut,
   Menu,
   Receipt,
@@ -73,6 +74,7 @@ type NavPath =
   | "/invoice-drafts"
   | "/bank-match"
   | "/follow-ups"
+  | "/approval-follow-ups"
   | "/owner"
   | "/credit-notes"
   | "/statements"
@@ -130,6 +132,12 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
       { to: "/invoice-drafts", label: "Invoice Drafts", icon: FilePlus, module: "invoices" },
       { to: "/bank-match", label: "Bank Match", icon: Landmark, module: "payments" },
       { to: "/follow-ups", label: "Follow-ups", icon: BellRing, module: "followUps" },
+      {
+        to: "/approval-follow-ups",
+        label: "Approval Follow-ups",
+        icon: Hourglass,
+        module: "followUps",
+      },
       { to: "/expenses", label: "Expenses", icon: ReceiptText, module: "expenses" },
       { to: "/site-sheet", label: "Site Sheet", icon: FileSpreadsheet, module: "siteSheet" },
       { to: "/tasks", label: "Tasks", icon: ListTodo, module: "tasks" },

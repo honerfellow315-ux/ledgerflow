@@ -925,6 +925,34 @@ export const followUpState = pgTable("follow_up_state", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Approval follow-ups: every chase of a client about UNAPPROVED invoices, and where each client
+// stands (next chase, date they said they will approve). Created by
+// schema/approval-follow-ups-migration.sql (run it BEFORE deploying).
+export const approvalFollowUpContacts = pgTable(
+  "approval_follow_up_contacts",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    method: text("method").notNull(),
+    note: text("note").notNull(),
+    byId: text("by_id").references(() => users.id, { onDelete: "set null" }),
+    byName: text("by_name").notNull().default(""),
+  },
+  (t) => [index("approval_follow_up_contacts_client_idx").on(t.clientId, t.at)],
+);
+
+export const approvalFollowUpState = pgTable("approval_follow_up_state", {
+  clientId: text("client_id")
+    .primaryKey()
+    .references(() => clients.id, { onDelete: "cascade" }),
+  nextFollowUp: text("next_follow_up"),
+  promisedDate: text("promised_date"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Site Sheet module: one flat sheet (not month-based) — see schema/site-sheet-migration.sql.
 export const siteSheetRows = pgTable(
   "site_sheet_rows",

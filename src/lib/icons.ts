@@ -84,4 +84,5 @@ export {
   FileBadge,
   ChartColumn,
   BellRing,
+  Hourglass,
 } from "lucide-react";
