@@ -4,6 +4,7 @@ import { Clock, Download, FileText, Pencil, Plus, Search, Trash2 } from "@/lib/i
 import { toast } from "sonner";
 import { useLedger } from "@/lib/ledger/store";
 import { usePermissions } from "@/lib/ledger/permissions";
+import { MonthFilter } from "@/components/app/MonthFilter";
 import { RequireView } from "@/components/app/RequireView";
 import {
   formatHours,
@@ -268,6 +269,14 @@ function HoursPageContent() {
               ))}
             </SelectContent>
           </Select>
+          <MonthFilter
+            from={fromDate}
+            to={toDate}
+            onChange={(a, b) => {
+              setFromDate(a);
+              setToDate(b);
+            }}
+          />
           <Input
             type="date"
             value={fromDate}

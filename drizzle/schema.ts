@@ -17,6 +17,7 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  primaryKey,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { Permissions } from "../src/lib/permissions";
@@ -64,7 +65,31 @@ export const users = pgTable("users", {
   // bootstrap admin (created via scripts/create-admin.ts, not through the
   // app). Self-referencing, so it must stay nullable.
   createdBy: text("created_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  // Which companies this user may see: "all" or "selected" (ids live in
+  // user_company_access). Billing = `companies`, payroll = `payroll_companies`.
+  // Ignored for admins. Users created after the migration start on "selected"
+  // with no companies; see schema/company-access-migration.sql.
+  billingAccess: text("billing_access").$type<"all" | "selected">().notNull().default("selected"),
+  payrollAccess: text("payroll_access").$type<"all" | "selected">().notNull().default("selected"),
 });
+
+// Allowed company ids for users on "selected" access. `kind` says which table
+// `companyId` points to (companies or payroll_companies), so there is no foreign key.
+export const userCompanyAccess = pgTable(
+  "user_company_access",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"billing" | "payroll">().notNull(),
+    companyId: text("company_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.kind, t.companyId] }),
+    index("user_company_access_company_idx").on(t.kind, t.companyId),
+  ],
+);
+export type UserCompanyAccessRow = typeof userCompanyAccess.$inferSelect;
 
 // Proper user activity log: who created/edited/deleted/restored what, and
 // when. Every server fn that mutates data (see src/lib/server/activity.ts

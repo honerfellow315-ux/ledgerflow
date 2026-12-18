@@ -20,6 +20,11 @@ export interface UnapprovedInvoice {
   daysWaiting: number;
 }
 
+/** Any invoice of a client in the month-wise view, approved or not. */
+export interface ClientInvoice extends UnapprovedInvoice {
+  approved: boolean;
+}
+
 /** One row of the list: a client with at least one unapproved invoice. */
 export interface ApprovalClient {
   id: string;
@@ -43,6 +48,8 @@ export interface ClientApprovalFollowUp {
   id: string;
   client: string;
   invoices: UnapprovedInvoice[];
+  /** Every invoice of the client (approved and unapproved), newest first. */
+  allInvoices: ClientInvoice[];
   contacts: { id: string; at: string; method: string; note: string; by: string }[];
   /** How many contacts exist in all (the list shows the latest 100). */
   contactCount: number;

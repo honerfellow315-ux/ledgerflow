@@ -76,7 +76,9 @@ export const listApprovalFollowUps = createServerFn({ method: "GET" })
     const start = (data.page - 1) * data.pageSize;
     return {
       today: set.today,
-      rows: filtered.slice(start, start + data.pageSize).map(({ invoices: _inv, ...row }) => row),
+      rows: filtered
+        .slice(start, start + data.pageSize)
+        .map(({ invoices: _inv, allInvoices: _all, ...row }) => row),
       total: filtered.length,
       page: data.page,
       pageSize: data.pageSize,
@@ -92,7 +94,7 @@ export const listApprovalFollowUps = createServerFn({ method: "GET" })
     };
   });
 
-/** One client: the unapproved invoices and the contact history (latest 100). */
+/** One client: all invoices (approved and unapproved) and the contact history (latest 100). */
 export const getClientApprovalFollowUp = createServerFn({ method: "POST" })
   .validator(z.object({ clientId: z.string().min(1).max(100) }))
   .handler(async ({ data }): Promise<ClientApprovalFollowUp> => {
@@ -116,6 +118,7 @@ export const getClientApprovalFollowUp = createServerFn({ method: "POST" })
       id: c.id,
       client: c.client,
       invoices: c.invoices,
+      allInvoices: c.allInvoices,
       contacts,
       contactCount: c.contactCount,
     };

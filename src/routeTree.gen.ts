@@ -16,6 +16,7 @@ import { Route as BankMatchIndexRouteImport } from './routes/bank-match.index'
 import { Route as ClientsIndexRouteImport } from './routes/clients.index'
 import { Route as ClientsClientIdRouteImport } from './routes/clients.$clientId'
 import { Route as CompaniesIndexRouteImport } from './routes/companies.index'
+import { Route as CompanyStatsIndexRouteImport } from './routes/company-stats.index'
 import { Route as CreditNotesIndexRouteImport } from './routes/credit-notes.index'
 import { Route as ExpensesIndexRouteImport } from './routes/expenses.index'
 import { Route as FollowUpsIndexRouteImport } from './routes/follow-ups.index'
@@ -71,6 +72,11 @@ const ClientsClientIdRoute = ClientsClientIdRouteImport.update({
 const CompaniesIndexRoute = CompaniesIndexRouteImport.update({
   id: '/companies/',
   path: '/companies/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompanyStatsIndexRoute = CompanyStatsIndexRouteImport.update({
+  id: '/company-stats/',
+  path: '/company-stats/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CreditNotesIndexRoute = CreditNotesIndexRouteImport.update({
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/bank-match/': typeof BankMatchIndexRoute
   '/clients/': typeof ClientsIndexRoute
   '/companies/': typeof CompaniesIndexRoute
+  '/company-stats/': typeof CompanyStatsIndexRoute
   '/credit-notes/': typeof CreditNotesIndexRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/follow-ups/': typeof FollowUpsIndexRoute
@@ -217,6 +224,7 @@ export interface FileRoutesByTo {
   '/bank-match': typeof BankMatchIndexRoute
   '/clients': typeof ClientsIndexRoute
   '/companies': typeof CompaniesIndexRoute
+  '/company-stats': typeof CompanyStatsIndexRoute
   '/credit-notes': typeof CreditNotesIndexRoute
   '/expenses': typeof ExpensesIndexRoute
   '/follow-ups': typeof FollowUpsIndexRoute
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/bank-match/': typeof BankMatchIndexRoute
   '/clients/': typeof ClientsIndexRoute
   '/companies/': typeof CompaniesIndexRoute
+  '/company-stats/': typeof CompanyStatsIndexRoute
   '/credit-notes/': typeof CreditNotesIndexRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/follow-ups/': typeof FollowUpsIndexRoute
@@ -280,6 +289,7 @@ export interface FileRouteTypes {
     | '/bank-match/'
     | '/clients/'
     | '/companies/'
+    | '/company-stats/'
     | '/credit-notes/'
     | '/expenses/'
     | '/follow-ups/'
@@ -310,6 +320,7 @@ export interface FileRouteTypes {
     | '/bank-match'
     | '/clients'
     | '/companies'
+    | '/company-stats'
     | '/credit-notes'
     | '/expenses'
     | '/follow-ups'
@@ -340,6 +351,7 @@ export interface FileRouteTypes {
     | '/bank-match/'
     | '/clients/'
     | '/companies/'
+    | '/company-stats/'
     | '/credit-notes/'
     | '/expenses/'
     | '/follow-ups/'
@@ -371,6 +383,7 @@ export interface RootRouteChildren {
   BankMatchIndexRoute: typeof BankMatchIndexRoute
   ClientsIndexRoute: typeof ClientsIndexRoute
   CompaniesIndexRoute: typeof CompaniesIndexRoute
+  CompanyStatsIndexRoute: typeof CompanyStatsIndexRoute
   CreditNotesIndexRoute: typeof CreditNotesIndexRoute
   ExpensesIndexRoute: typeof ExpensesIndexRoute
   FollowUpsIndexRoute: typeof FollowUpsIndexRoute
@@ -443,6 +456,13 @@ declare module '@tanstack/react-router' {
       path: '/companies'
       fullPath: '/companies/'
       preLoaderRoute: typeof CompaniesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/company-stats/': {
+      id: '/company-stats/'
+      path: '/company-stats'
+      fullPath: '/company-stats/'
+      preLoaderRoute: typeof CompanyStatsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/credit-notes/': {
@@ -603,6 +623,7 @@ const rootRouteChildren: RootRouteChildren = {
   BankMatchIndexRoute: BankMatchIndexRoute,
   ClientsIndexRoute: ClientsIndexRoute,
   CompaniesIndexRoute: CompaniesIndexRoute,
+  CompanyStatsIndexRoute: CompanyStatsIndexRoute,
   CreditNotesIndexRoute: CreditNotesIndexRoute,
   ExpensesIndexRoute: ExpensesIndexRoute,
   FollowUpsIndexRoute: FollowUpsIndexRoute,

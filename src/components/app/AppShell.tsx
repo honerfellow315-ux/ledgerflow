@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
+  ChartColumn,
   ClipboardList,
   Clock,
   FileMinus,
@@ -39,6 +40,7 @@ import {
   X,
 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
+import { NotificationPopups } from "@/components/app/NotificationPopups";
 import { useLedger } from "@/lib/ledger/store";
 import { usePermissions } from "@/lib/ledger/permissions";
 import { signOutAndReload } from "@/components/app/LoginGate";
@@ -59,6 +61,7 @@ type NavPath =
   | "/"
   | "/clients"
   | "/companies"
+  | "/company-stats"
   | "/invoices"
   | "/payments"
   | "/expenses"
@@ -147,6 +150,7 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
     heading: "Insight",
     items: [
       { to: "/reports", label: "Reports", icon: Receipt, module: "reports" },
+      { to: "/company-stats", label: "Company Stats", icon: ChartColumn, module: "reports" },
       { to: "/settings", label: "Settings", icon: SettingsIcon, module: "settings" },
     ],
   },
@@ -351,6 +355,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <AppHeader title={titleFor(pathname)} onMenu={() => setMobileOpen(true)} />
           <main className="lf-main">{children}</main>
+          <NotificationPopups />
         </div>
       </div>
     </TooltipProvider>

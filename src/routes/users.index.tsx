@@ -44,6 +44,8 @@ import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Pane
 import { SummaryCard } from "@/components/app/SummaryCard";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
+import { CompanyAccessDialog } from "@/components/app/users/CompanyAccessDialog";
+import { CompanyAccessBadge, accessModesOf } from "@/components/app/users/CompanyAccessBadge";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
@@ -118,6 +120,7 @@ function UsersPageContent() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [toDelete, setToDelete] = useState<UserRow | null>(null);
+  const [accessFor, setAccessFor] = useState<UserRow | null>(null);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteUser({ data: { id } }),
@@ -200,6 +203,7 @@ function UsersPageContent() {
                   <TH>Username</TH>
                   <TH>Display Name</TH>
                   <TH>Role</TH>
+                  <TH>Company access</TH>
                   <TH align="right">Actions</TH>
                 </TR>
               </THead>
@@ -230,8 +234,18 @@ function UsersPageContent() {
                         {u.role === "admin" ? "Admin" : "User"}
                       </span>
                     </TD>
+                    <TD>
+                      <CompanyAccessBadge role={u.role} {...accessModesOf(u)} />
+                    </TD>
                     <TD align="right">
                       <div className="flex justify-end gap-1">
+                        <IconAction
+                          tone="neutral"
+                          icon={Building2}
+                          label={`Company access for ${u.username}`}
+                          tooltip="Company access"
+                          onClick={() => setAccessFor(u)}
+                        />
                         <IconAction
                           tone="edit"
                           icon={Pencil}
@@ -258,6 +272,12 @@ function UsersPageContent() {
       </Panel>
 
       <UserDialog open={dialogOpen} onOpenChange={setDialogOpen} user={editing} />
+
+      <CompanyAccessDialog
+        user={accessFor}
+        open={!!accessFor}
+        onOpenChange={(v) => !v && setAccessFor(null)}
+      />
 
       <ConfirmDialog
         open={!!toDelete}

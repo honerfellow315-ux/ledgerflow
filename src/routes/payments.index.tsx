@@ -12,6 +12,7 @@ import {
   round2,
   UNASSIGNED_END_CLIENT,
 } from "@/lib/ledger/calc";
+import { MonthFilter } from "@/components/app/MonthFilter";
 import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Panel";
 import { ExportMenu } from "@/components/app/ExportMenu";
 import { FilterBar } from "@/components/app/FilterBar";
@@ -294,6 +295,14 @@ function PaymentsPageContent() {
               ))}
             </SelectContent>
           </Select>
+          <MonthFilter
+            from={from}
+            to={to}
+            onChange={(a, b) => {
+              setFrom(a);
+              setTo(b);
+            }}
+          />
           <Input
             type="date"
             value={from}

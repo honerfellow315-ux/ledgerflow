@@ -4,6 +4,7 @@ import { Pencil, Plus, ReceiptText, Search, Trash2 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useLedger } from "@/lib/ledger/store";
 import { usePermissions } from "@/lib/ledger/permissions";
+import { MonthFilter } from "@/components/app/MonthFilter";
 import { RequireView } from "@/components/app/RequireView";
 import { expenseTotal, formatDate, formatMoney, totalsForExpenses } from "@/lib/ledger/calc";
 import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Panel";
@@ -133,6 +134,14 @@ function ExpensesPageContent() {
               ))}
             </SelectContent>
           </Select>
+          <MonthFilter
+            from={from}
+            to={to}
+            onChange={(a, b) => {
+              setFrom(a);
+              setTo(b);
+            }}
+          />
           <Input
             type="date"
             value={from}

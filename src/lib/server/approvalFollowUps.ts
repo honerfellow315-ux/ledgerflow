@@ -15,6 +15,7 @@ import { londonToday } from "./followUps";
 import {
   WAIT_BUCKETS,
   type ApprovalClient,
+  type ClientInvoice,
   type UnapprovedInvoice,
 } from "../approvalFollowUps/data";
 
@@ -22,7 +23,10 @@ export interface ApprovalSet {
   today: string;
   approved: { count: number; amount: number };
   unapproved: { count: number; amount: number };
-  clients: (ApprovalClient & { invoices: UnapprovedInvoice[] })[];
+  clients: (ApprovalClient & {
+    invoices: UnapprovedInvoice[];
+    allInvoices: ClientInvoice[];
+  })[];
   /** Unapproved amount by days waiting. */
   buckets: number[];
 }
@@ -92,6 +96,10 @@ export async function loadApprovals(): Promise<ApprovalSet> {
   for (const v of unapprovedViews)
     byClient.set(v.clientId, [...(byClient.get(v.clientId) ?? []), v]);
 
+  const viewsByClient = new Map<string, typeof views>();
+  for (const v of views)
+    viewsByClient.set(v.clientId, [...(viewsByClient.get(v.clientId) ?? []), v]);
+
   const out: ApprovalSet["clients"] = [];
   for (const c of clientRows) {
     const list = byClient.get(c.id);
@@ -125,6 +133,20 @@ export async function loadApprovals(): Promise<ApprovalSet> {
         ? { method: ct.method, note: ct.note, at: new Date(ct.at).toISOString() }
         : null,
       invoices: items,
+      allInvoices: (viewsByClient.get(c.id) ?? [])
+        .map((v) => ({
+          id: v.id,
+          number: v.number,
+          invoiceDate: v.invoiceDate,
+          total: v.total,
+          outstanding: v.outstanding,
+          status: v.status,
+          daysWaiting: daysBetween(v.invoiceDate, today),
+          approved: Boolean(v.approved),
+        }))
+        .sort(
+          (a, b) => b.invoiceDate.localeCompare(a.invoiceDate) || b.number.localeCompare(a.number),
+        ),
     });
   }
 

@@ -19,6 +19,7 @@ import {
 import { listActivityLog, ACTIVITY_ACTIONS } from "@/lib/actions/activityLog";
 import { listUsers } from "@/lib/actions/users";
 import { usePermissions } from "@/lib/ledger/permissions";
+import { MonthFilter } from "@/components/app/MonthFilter";
 import { RequireView } from "@/components/app/RequireView";
 import { Panel, PanelHeader, EmptyState, TableWrap } from "@/components/app/Panel";
 import { FilterBar } from "@/components/app/FilterBar";
@@ -360,6 +361,18 @@ function ActivityLogPageContent() {
               ))}
             </SelectContent>
           </Select>
+
+          <MonthFilter
+            from={from}
+
+            to={to}
+
+            onChange={(a, b) => {
+              setFrom(a);
+
+              setTo(b);
+            }}
+          />
 
           <Input
             type="date"

@@ -15,6 +15,13 @@ import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -205,6 +212,7 @@ function SiteSheetContent() {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const [clientId, setClientId] = useState("all");
   const [toDelete, setToDelete] = useState<SiteSheetRow | null>(null);
   const [parsed, setParsed] = useState<SiteSheetParse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -232,12 +240,37 @@ function SiteSheetContent() {
     [manual, derived],
   );
 
+  // Which client each invoice / credit note number belongs to. Typed or imported rows are
+  // linked to a client through their invoice number; rows with no matching invoice have no client.
+  const clientByNumber = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of invoiceViews) map.set(v.number.trim().toLowerCase(), v.clientId);
+    for (const n of ledger.creditNotes) map.set(n.number.trim().toLowerCase(), n.clientId);
+    return map;
+  }, [invoiceViews, ledger.creditNotes]);
+  const clientOf = (r: SiteSheetRow) => clientByNumber.get(r.invoiceNumber.trim().toLowerCase());
+
+  // Only clients that have at least one row in the sheet are offered.
+  const clientOptions = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of all) {
+      const id = clientByNumber.get(r.invoiceNumber.trim().toLowerCase());
+      if (id) ids.add(id);
+    }
+    return ledger.clients
+      .filter((c) => ids.has(c.id))
+      .sort((a, b) => (a.company || a.name).localeCompare(b.company || b.name));
+  }, [all, clientByNumber, ledger.clients]);
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q
-      ? all.filter((r) => `${r.siteName} ${r.invoiceNumber}`.toLowerCase().includes(q))
-      : all;
-  }, [all, query]);
+    return all.filter((r) => {
+      if (clientId !== "all" && clientOf(r) !== clientId) return false;
+      return q ? `${r.siteName} ${r.invoiceNumber}`.toLowerCase().includes(q) : true;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clientOf only reads clientByNumber
+  }, [all, query, clientId, clientByNumber]);
+  const filtered = Boolean(query) || clientId !== "all";
   const totals = useMemo(() => totalsOf(rows), [rows]);
 
   const canEdit = can("siteSheet", "edit");
@@ -331,7 +364,7 @@ function SiteSheetContent() {
         <SummaryCard
           label="Total hours"
           value={totals.hours.toLocaleString("en-GB", { minimumFractionDigits: 2 })}
-          sublabel={query ? "Filtered view" : "All rows"}
+          sublabel={filtered ? "Filtered view" : "All rows"}
         />
         <SummaryCard label="Ex VAT" value={formatMoney(totals.amountExVat)} />
         <SummaryCard label="VAT" value={formatMoney(totals.vatAmount)} tone="warning" />
@@ -384,8 +417,28 @@ function SiteSheetContent() {
               className="h-8 pl-8 text-[13px]"
             />
           </div>
-          {query ? (
-            <Button variant="outline" size="sm" onClick={() => setQuery("")}>
+          <Select value={clientId} onValueChange={setClientId}>
+            <SelectTrigger className="h-8 w-48 text-[13px]" aria-label="Filter by client">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+              <SelectItem value="all">All clients</SelectItem>
+              {clientOptions.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.company ? `${c.company} · ${c.name}` : c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {filtered ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setClientId("all");
+              }}
+            >
               Clear
             </Button>
           ) : null}
@@ -400,10 +453,10 @@ function SiteSheetContent() {
           <EmptyState title="Loading…" />
         ) : rows.length === 0 ? (
           <EmptyState
-            title={query ? "No rows match this search" : "The sheet is empty"}
+            title={filtered ? "No rows match this view" : "The sheet is empty"}
             description={
-              query
-                ? "Adjust the search to see other rows."
+              filtered
+                ? "Adjust the search or client to see other rows."
                 : "Add a row by hand, or import an Excel sheet with the columns Site Name, Hours, Rate / hr, Ex VAT, VAT, Inc VAT, Invoice Number."
             }
           />

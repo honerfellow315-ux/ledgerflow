@@ -26,7 +26,8 @@ import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
 import { METHODS, dayIso } from "@/lib/followUps/data";
-import { waitTone, type ApprovalClient } from "@/lib/approvalFollowUps/data";
+import { waitTone, type ApprovalClient, type ClientInvoice } from "@/lib/approvalFollowUps/data";
+import { formatMonthLabel } from "@/lib/payroll/calc";
 
 export interface ApprovalFollowUpInput {
   method: string;
@@ -166,6 +167,90 @@ export function LogApprovalFollowUpDialog({
   );
 }
 
+/* ------------------------------------------------- month-wise invoices */
+
+const STATUS_LABEL = { paid: "Paid", partial: "Partly paid", unpaid: "Unpaid" } as const;
+
+/**
+ * Every invoice of the client grouped by invoice month (newest month first). Inside a month the
+ * approved invoices come first, then the unapproved ones (those are the ones to chase).
+ */
+function MonthlyInvoices({ invoices }: { invoices: ClientInvoice[] }) {
+  const months = new Map<string, ClientInvoice[]>();
+  for (const i of invoices) {
+    const key = i.invoiceDate.slice(0, 7);
+    months.set(key, [...(months.get(key) ?? []), i]);
+  }
+  const keys = [...months.keys()].sort((a, b) => b.localeCompare(a));
+  if (keys.length === 0) {
+    return <p className="text-sm text-muted-foreground">This client has no invoices.</p>;
+  }
+  return (
+    <div className="space-y-4">
+      {keys.map((key) => {
+        const list = [...(months.get(key) ?? [])].sort(
+          (a, b) => Number(b.approved) - Number(a.approved) || a.number.localeCompare(b.number),
+        );
+        const approved = list.filter((i) => i.approved).length;
+        const unapproved = list.length - approved;
+        return (
+          <section key={key}>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[13px] font-semibold text-foreground">{formatMonthLabel(key)}</h3>
+              <span className="text-xs text-muted-foreground">
+                {approved} approved · {unapproved} unapproved
+              </span>
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <table className="w-full min-w-[620px] text-[13px]">
+                <thead>
+                  <tr className="border-b border-border bg-surface-muted/50 text-left text-muted-foreground">
+                    <th className="px-3 py-2 font-medium">Invoice</th>
+                    <th className="px-3 py-2 font-medium">Invoice date</th>
+                    <th className="px-3 py-2 font-medium">Approval</th>
+                    <th className="px-3 py-2 font-medium">Waiting</th>
+                    <th className="px-3 py-2 text-right font-medium">Total</th>
+                    <th className="px-3 py-2 text-right font-medium">Outstanding</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((i) => (
+                    <tr key={i.id} className="border-b border-border last:border-0">
+                      <td className="px-3 py-2 font-medium">
+                        {i.number}
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          {STATUS_LABEL[i.status]}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">{formatDate(i.invoiceDate)}</td>
+                      <td className="px-3 py-2">
+                        {i.approved ? (
+                          <Pill tone="good">Approved</Pill>
+                        ) : (
+                          <Pill tone="warn">Unapproved</Pill>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        {i.approved ? (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        ) : (
+                          <Pill tone={waitTone(i.daysWaiting)}>{i.daysWaiting} days</Pill>
+                        )}
+                      </td>
+                      <td className="num px-3 py-2 text-right">{formatMoney(i.total)}</td>
+                      <td className="num px-3 py-2 text-right">{formatMoney(i.outstanding)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------- details */
 
 export function ApprovalClientDetailDialog({
@@ -207,32 +292,7 @@ export function ApprovalClientDetailDialog({
 
             {d ? (
               <>
-                <div className="overflow-x-auto rounded-lg border border-border">
-                  <table className="w-full min-w-[520px] text-[13px]">
-                    <thead>
-                      <tr className="border-b border-border bg-surface-muted/50 text-left text-muted-foreground">
-                        <th className="px-3 py-2 font-medium">Invoice</th>
-                        <th className="px-3 py-2 font-medium">Invoice date</th>
-                        <th className="px-3 py-2 font-medium">Waiting</th>
-                        <th className="px-3 py-2 text-right font-medium">Total</th>
-                        <th className="px-3 py-2 text-right font-medium">Outstanding</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.invoices.map((i) => (
-                        <tr key={i.id} className="border-b border-border last:border-0">
-                          <td className="px-3 py-2 font-medium">{i.number}</td>
-                          <td className="px-3 py-2">{formatDate(i.invoiceDate)}</td>
-                          <td className="px-3 py-2">
-                            <Pill tone={waitTone(i.daysWaiting)}>{i.daysWaiting} days</Pill>
-                          </td>
-                          <td className="num px-3 py-2 text-right">{formatMoney(i.total)}</td>
-                          <td className="num px-3 py-2 text-right">{formatMoney(i.outstanding)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <MonthlyInvoices invoices={d.allInvoices} />
 
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2">

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLedger } from "@/lib/ledger/store";
+import { MonthFilter } from "@/components/app/MonthFilter";
 import { RequireView } from "@/components/app/RequireView";
 import {
   formatDate,
@@ -429,6 +430,18 @@ function ReportsPageContent() {
                 <SelectItem value="overdue">Overdue</SelectItem>
               </SelectContent>
             </Select>
+          </label>
+          <label className="text-xs">
+            Month
+            <MonthFilter
+              from={from}
+              to={to}
+              onChange={(a, b) => {
+                setFrom(a);
+                setTo(b);
+              }}
+              className="mt-1 h-9 w-full text-sm"
+            />
           </label>
           <label className="text-xs">
             From
