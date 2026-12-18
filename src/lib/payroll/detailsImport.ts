@@ -28,8 +28,19 @@ export const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 /** normalised header -> where its value goes */
 export const HEADER_TO_FIELD: Record<string, StaffDetailField | "name" | "ni"> = {
   employeename: "name",
+  // aliases seen in client files ("Name", "Date of birth", ...)
+  name: "name",
+  staffname: "name",
   ninumber: "ni",
+  ni: "ni",
+  nino: "ni",
+  nationalinsurancenumber: "ni",
+  nationalinsurance: "ni",
   dob: "dob",
+  dateofbirth: "dob",
+  birthdate: "dob",
+  sharecode: "rtwShareCode",
+  postalcode: "postCode",
   gender: "gender",
   rtwsharecode: "rtwShareCode",
   sharecodeexpiry: "shareCodeExpiry",
@@ -54,6 +65,27 @@ export const HEADER_TO_FIELD: Record<string, StaffDetailField | "name" | "ni"> =
   servicestype: "serviceType",
   servicetype: "serviceType",
 };
+
+/**
+ * Drops stray marks a client puts in front of / after a name ("__ MUAZZAM",
+ * "- ABDULLAH", ". ROHIT") and collapses repeated spaces.
+ */
+export function cleanName(raw: string): string {
+  return raw
+    .replace(/^[\s_\-.,*#~]+/, "")
+    .replace(/[\s_\-,*#~]+$/, "")
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * A UK sort code as "12-34-56", or "" when the cell is not one. Accepts
+ * 12-34-56, 12 34 56, 12.34.56 and 123456. Excel often turns "12-01-23" into a
+ * date (a 5-digit serial like 43853) - that is NOT a sort code and is rejected.
+ */
+export function normSortCode(raw: string): string {
+  const m = /^(\d{2})[\s.-]?(\d{2})[\s.-]?(\d{2})$/.exec(raw.trim());
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+}
 
 export const PLACEHOLDERS = new Set(
   ["Employee Name", "RTW Share Code", "Expiry", "Sia Number", "email", "NI Number"].map(squash),
@@ -121,9 +153,13 @@ export function parseStaffDetails(matrix: Matrix): StaffDetailsParse {
         if (target === "name") out.name = "";
         continue;
       }
-      if (target === "name") out.name = text;
+      if (target === "name") out.name = cleanName(text);
       else if (target === "ni") out.ni = text;
-      else if (DATE_FIELDS.has(target)) {
+      else if (target === "sortCode") {
+        const sc = normSortCode(text);
+        if (sc) out.sortCode = sc;
+        else invalid[target] = (invalid[target] ?? 0) + 1;
+      } else if (DATE_FIELDS.has(target)) {
         const iso = readDate(cell);
         if (validIso(iso)) out[target] = iso;
         else invalid[target] = (invalid[target] ?? 0) + 1;

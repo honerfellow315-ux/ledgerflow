@@ -24,6 +24,8 @@ import {
   DATE_FIELDS,
   HEADER_TO_FIELD,
   PLACEHOLDERS,
+  cleanName,
+  normSortCode,
   readDate,
   squash,
   validIso,
@@ -127,6 +129,7 @@ export function cleanDetail(field: StaffDetailField, raw: string | undefined): s
   if (!v) return "";
   if (DATE_FIELDS.has(field)) return ISO_DATE.test(v) ? v : "";
   if (field === "contractStatus") return CONTRACT_STATUSES.find((c) => c === v) ?? "";
+  if (field === "sortCode") return normSortCode(v);
   return v;
 }
 
@@ -382,7 +385,7 @@ export function parsePayrollSheet(matrix: Matrix): PayrollImportParse {
       }
       switch (target) {
         case "name":
-          out.name = text;
+          out.name = cleanName(text);
           break;
         case "ni":
           out.ni = text;
@@ -422,6 +425,10 @@ export function parsePayrollSheet(matrix: Matrix): PayrollImportParse {
           } else if (field === "contractStatus") {
             const status = CONTRACT_STATUSES.find((s) => squash(s) === key);
             if (status) out.contractStatus = status;
+            else bad(field);
+          } else if (field === "sortCode") {
+            const sc = normSortCode(text);
+            if (sc) out.sortCode = sc;
             else bad(field);
           } else out[field] = text;
         }
