@@ -71,6 +71,7 @@ function CreditNotesPageContent() {
   const [query, setQuery] = useState("");
   const [clientId, setClientId] = useState("all");
   const [status, setStatus] = useState("all");
+  const [approval, setApproval] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CreditNote | null>(null);
   const [toDelete, setToDelete] = useState<CreditNote | null>(null);
@@ -102,6 +103,9 @@ function CreditNotesPageContent() {
     return data.creditNotes
       .filter((n) => (clientId === "all" ? true : n.clientId === clientId))
       .filter((n) => (status === "all" ? true : n.status === status))
+      .filter((n) =>
+        approval === "all" ? true : (n.approved ? "approved" : "unapproved") === approval,
+      )
       .filter((n) => {
         if (!q) return true;
         const client = clientById.get(n.clientId);
@@ -116,7 +120,7 @@ function CreditNotesPageContent() {
         total: creditNoteTotal(n),
       }))
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [data.creditNotes, data.invoices, clientById, invoiceById, query, clientId, status]);
+  }, [data.creditNotes, data.invoices, clientById, invoiceById, query, clientId, status, approval]);
 
   const totals = useMemo(
     () => ({
@@ -127,7 +131,7 @@ function CreditNotesPageContent() {
     [rows],
   );
 
-  const filtered = query || clientId !== "all" || status !== "all";
+  const filtered = query || clientId !== "all" || status !== "all" || approval !== "all";
 
   const exportExcel = () => {
     downloadXlsx(
@@ -145,6 +149,7 @@ function CreditNotesPageContent() {
         { header: "VAT", width: 12, money: true },
         { header: "Total", width: 14, money: true },
         { header: "Status", width: 10 },
+        { header: "Approval", width: 12 },
       ],
       rows.map((r) => [
         r.number,
@@ -158,6 +163,7 @@ function CreditNotesPageContent() {
         r.vat,
         r.total,
         r.status,
+        r.approved ? "Approved" : "Unapproved",
       ]),
     ).catch(() => toast.error("Export failed."));
   };
@@ -245,6 +251,16 @@ function CreditNotesPageContent() {
                 <SelectItem value="applied">Applied</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={approval} onValueChange={setApproval}>
+              <SelectTrigger className="h-8 w-40 text-[13px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All approval</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="unapproved">Unapproved</SelectItem>
+              </SelectContent>
+            </Select>
             {filtered ? (
               <Button
                 variant="outline"
@@ -253,6 +269,7 @@ function CreditNotesPageContent() {
                   setQuery("");
                   setClientId("all");
                   setStatus("all");
+                  setApproval("all");
                 }}
               >
                 Clear
@@ -271,7 +288,7 @@ function CreditNotesPageContent() {
             />
           ) : (
             <TableWrap>
-              <Table className="min-w-[1180px]">
+              <Table className="min-w-[1260px]">
                 <THead>
                   <TR>
                     <TH>Number</TH>
@@ -284,6 +301,7 @@ function CreditNotesPageContent() {
                     <TH align="right">VAT</TH>
                     <TH align="right">Total</TH>
                     <TH>Status</TH>
+                    <TH>Approval</TH>
                     <TH align="right">Actions</TH>
                   </TR>
                 </THead>
@@ -317,6 +335,12 @@ function CreditNotesPageContent() {
                       </TD>
                       <TD>
                         <StatusBadge status={n.status} kind="credit" />
+                      </TD>
+                      <TD>
+                        <StatusBadge
+                          kind="approval"
+                          status={n.approved ? "approved" : "unapproved"}
+                        />
                       </TD>
                       <TD align="right">
                         <div className="flex items-center justify-end gap-1">

@@ -62,7 +62,8 @@ export const MODULE_ACTIONS: Record<Module, readonly Action[]> = {
   statements: ["view"],
   subcontracting: ["view", "create", "edit", "delete"],
   expenses: ["view", "create", "edit", "delete"],
-  creditNotes: ["view", "create", "edit", "delete"],
+  // approve = mark a credit note Approved / Unapproved (same idea as invoices)
+  creditNotes: ["view", "create", "edit", "delete", "approve"],
   hours: ["view", "create", "edit", "delete"],
   // approve = verify / close / reopen a salary month (the sensitive steps)
   salary: ["view", "create", "edit", "delete", "approve"],

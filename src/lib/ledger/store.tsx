@@ -139,8 +139,10 @@ interface LedgerContextValue {
   addSubcontract: (entry: Omit<SubcontractEntry, "id">) => Promise<void>;
   updateSubcontract: (id: string, patch: Partial<SubcontractEntry>) => Promise<void>;
   deleteSubcontract: (id: string) => void;
-  addCreditNote: (note: Omit<CreditNote, "id">) => void;
-  updateCreditNote: (id: string, patch: Partial<CreditNote>) => void;
+  /** Resolves once the server has saved the credit note; rejects with the server's error. */
+  addCreditNote: (note: Omit<CreditNote, "id">) => Promise<void>;
+  /** Resolves once the server has saved the change; rejects with the server's error. */
+  updateCreditNote: (id: string, patch: Partial<CreditNote>) => Promise<void>;
   deleteCreditNote: (id: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
 }
@@ -286,15 +288,16 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     [KEYS.subcontracts],
   );
 
-  const addCreditNote = action(
-    (n: Omit<CreditNote, "id">) => addCreditNoteFn({ data: n }),
-    [KEYS.creditNotes],
-  );
-  const updateCreditNote = (id: string, patch: Partial<CreditNote>) =>
-    action(
-      (p: Partial<CreditNote>) => updateCreditNoteFn({ data: { id, patch: p } }),
-      [KEYS.creditNotes],
-    )(patch);
+  // Like invoices: return the promise so the dialog can show the server's reason (for
+  // example "approved credit notes can only be changed by an approver") and stay open.
+  const addCreditNote = async (n: Omit<CreditNote, "id">): Promise<void> => {
+    await unwrap(addCreditNoteFn({ data: n }));
+    await qc.invalidateQueries({ queryKey: KEYS.creditNotes });
+  };
+  const updateCreditNote = async (id: string, patch: Partial<CreditNote>): Promise<void> => {
+    await unwrap(updateCreditNoteFn({ data: { id, patch } }));
+    await qc.invalidateQueries({ queryKey: KEYS.creditNotes });
+  };
   const deleteCreditNote = action(
     (id: string) => deleteCreditNoteFn({ data: { id } }),
     [KEYS.creditNotes],

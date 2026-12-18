@@ -601,3 +601,21 @@ CREATE TABLE IF NOT EXISTS site_sheet_rows (
 );
 CREATE INDEX IF NOT EXISTS site_sheet_rows_position_idx ON site_sheet_rows (position);
 CREATE INDEX IF NOT EXISTS site_sheet_rows_invoice_idx ON site_sheet_rows (invoice_number);
+
+-- Credit notes: line items, hours x rate, second description, approval
+-- (see schema/credit-note-invoice-features-migration.sql)
+ALTER TABLE credit_notes ADD COLUMN IF NOT EXISTS description_2 text;
+ALTER TABLE credit_notes ADD COLUMN IF NOT EXISTS hours numeric(10,2);
+ALTER TABLE credit_notes ADD COLUMN IF NOT EXISTS rate numeric(12,2);
+ALTER TABLE credit_notes ADD COLUMN IF NOT EXISTS approved boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS credit_note_line_items (
+  id             text PRIMARY KEY,
+  credit_note_id text NOT NULL REFERENCES credit_notes(id) ON DELETE CASCADE,
+  description    text NOT NULL DEFAULT '',
+  quantity       numeric(10,2) NOT NULL DEFAULT 1,
+  unit_price     numeric(12,2) NOT NULL DEFAULT 0,
+  amount_ex_vat  numeric(12,2) NOT NULL DEFAULT 0,
+  order_index    integer NOT NULL DEFAULT 0,
+  is_hours       boolean NOT NULL DEFAULT false
+);
+CREATE INDEX IF NOT EXISTS credit_note_line_items_note_idx ON credit_note_line_items (credit_note_id);

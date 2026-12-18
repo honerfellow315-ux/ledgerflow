@@ -370,13 +370,34 @@ export const creditNotes = pgTable("credit_notes", {
   date: text("date").notNull(),
   reason: text("reason").notNull().default(""),
   description: text("description"),
+  // Optional second description, printed under the main one (same as invoices).
+  description2: text("description_2"),
   amountExVat: money("amount_ex_vat").notNull(),
+  // Set when the credit was entered as Hours x Rate; NULL for a fixed amount or line items.
+  hours: numeric("hours", { precision: 10, scale: 2, mode: "number" }),
+  rate: money("rate"),
   vatIncluded: boolean("vat_included").notNull().default(false),
   vatRate: numeric("vat_rate", { precision: 5, scale: 2, mode: "number" }).notNull().default(20),
   status: creditNoteStatusEnum("status").notNull().default("draft"),
+  // Approval status: internal sign-off, separate from the draft / issued / applied status.
+  approved: boolean("approved").notNull().default(false),
   comments: text("comments"),
   // See companies.deletedAt above — same recycle-bin pattern.
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+export const creditNoteLineItems = pgTable("credit_note_line_items", {
+  id: text("id").primaryKey(),
+  creditNoteId: text("credit_note_id")
+    .notNull()
+    .references(() => creditNotes.id, { onDelete: "cascade" }),
+  description: text("description").notNull().default(""),
+  quantity: numeric("quantity", { precision: 10, scale: 2, mode: "number" }).notNull().default(1),
+  unitPrice: money("unit_price").notNull().default(0),
+  amountExVat: money("amount_ex_vat").notNull().default(0),
+  orderIndex: integer("order_index").notNull().default(0),
+  // When true, this line's quantity is a number of HOURS (same as invoice line items).
+  isHours: boolean("is_hours").notNull().default(false),
 });
 
 // Single-row table: one settings record per installation (id is always "default").

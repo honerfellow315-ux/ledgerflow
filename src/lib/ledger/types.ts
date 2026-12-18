@@ -202,6 +202,19 @@ export interface SubcontractEntry {
   vatRate: number; // percent
 }
 
+/** One line of a credit note billed as "Line Items" (same shape as an invoice line). */
+export interface CreditNoteLineItem {
+  id: string;
+  creditNoteId: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  amountExVat: number;
+  orderIndex: number;
+  /** True when `quantity` is a number of hours. */
+  isHours?: boolean | undefined;
+}
+
 export interface CreditNote {
   id: string;
   number: string;
@@ -211,11 +224,20 @@ export interface CreditNote {
   reason: string;
   /** Optional longer description, shown under the reason. */
   description?: string;
+  /** Optional second description, shown under the first. */
+  description2?: string;
   amountExVat: number;
+  /** Set when the credit was entered as Hours × Rate. `amountExVat` is hours × rate. */
+  hours?: number | undefined;
+  rate?: number | undefined;
   vatIncluded: boolean;
   vatRate: number;
   status: CreditNoteStatus;
+  /** Internal sign-off, separate from `status`. Credit notes made before this existed are unapproved. */
+  approved: boolean;
   comments?: string;
+  /** Present when the credit was entered as Line Items; `amountExVat` is then their sum. */
+  lineItems?: CreditNoteLineItem[] | undefined;
 }
 
 export interface Settings {
