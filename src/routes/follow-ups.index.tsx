@@ -21,7 +21,7 @@ import { listFollowUps, logFollowUp, type FollowFilter } from "@/lib/actions/fol
 import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
-import { BUCKETS, ageTone, type OverdueClient } from "@/lib/followUps/data";
+import { BUCKETS, ageTone, type OverdueRow } from "@/lib/followUps/data";
 
 export const Route = createFileRoute("/follow-ups/")({
   head: () => ({
@@ -56,8 +56,8 @@ function FollowUpsContent() {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [detail, setDetail] = useState<OverdueClient | null>(null);
-  const [logging, setLogging] = useState<OverdueClient | null>(null);
+  const [detail, setDetail] = useState<OverdueRow | null>(null);
+  const [logging, setLogging] = useState<OverdueRow | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -92,11 +92,11 @@ function FollowUpsContent() {
     );
   }
 
-  async function save(c: OverdueClient, input: FollowUpInput) {
+  async function save(c: OverdueRow, input: FollowUpInput) {
     if (busy) return;
     setBusy(true);
     try {
-      await unwrap(logFollowUp({ data: { clientId: c.id, ...input } }));
+      await unwrap(logFollowUp({ data: { invoiceId: c.id, ...input } }));
       toast.success("Follow-up saved.");
       setLogging(null);
       await qc.invalidateQueries({ queryKey: ["followUps"] });
@@ -143,7 +143,7 @@ function FollowUpsContent() {
         <SummaryCard
           label="Total overdue"
           value={formatMoney(sum?.overdue ?? 0)}
-          sublabel={`${sum?.clients ?? 0} clients`}
+          sublabel={`${sum?.invoices ?? 0} invoices, ${sum?.clients ?? 0} clients`}
           icon={AlertTriangle}
           tone="danger"
         />
@@ -188,8 +188,8 @@ function FollowUpsContent() {
 
       <Panel>
         <PanelHeader
-          title="Clients"
-          description={`${total} of ${sum?.clients ?? 0} shown`}
+          title="Overdue invoices"
+          description={`${total} of ${sum?.invoices ?? 0} shown, one row per invoice`}
           actions={
             <FilterBar inline>
               <div className="relative">
@@ -197,7 +197,7 @@ function FollowUpsContent() {
                 <Input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search clients"
+                  placeholder="Search client or invoice"
                   className="h-9 w-44 pl-8"
                 />
               </div>
@@ -226,9 +226,9 @@ function FollowUpsContent() {
           />
         ) : rows.length === 0 ? (
           <EmptyState
-            title={(sum?.clients ?? 0) === 0 ? "Nothing is overdue" : "No clients here"}
+            title={(sum?.invoices ?? 0) === 0 ? "Nothing is overdue" : "No invoices here"}
             description={
-              (sum?.clients ?? 0) === 0
+              (sum?.invoices ?? 0) === 0
                 ? "Every invoice is paid or not yet due."
                 : "Change the filter or search."
             }
@@ -236,12 +236,14 @@ function FollowUpsContent() {
         ) : (
           <>
             <TableWrap>
-              <Table className="min-w-[1020px]">
+              <Table className="min-w-[1120px]">
                 <THead>
                   <TR>
                     <TH>Client</TH>
+                    <TH>Invoice</TH>
+                    <TH>Due</TH>
                     <TH align="right">Overdue</TH>
-                    <TH>Oldest</TH>
+                    <TH>Late by</TH>
                     <TH>Last contact</TH>
                     <TH>Follow up</TH>
                     <TH>Promised</TH>
@@ -252,11 +254,13 @@ function FollowUpsContent() {
                   {rows.map((c) => (
                     <TR key={c.id} onClick={() => setDetail(c)}>
                       <TD className="font-medium">{c.client}</TD>
+                      <TD className="font-medium">{c.number}</TD>
+                      <TD>{formatDate(c.dueDate)}</TD>
                       <TD align="right" mono>
                         {formatMoney(c.overdue)}
                       </TD>
                       <TD>
-                        <Pill tone={ageTone(c.oldest)}>{c.oldest} days</Pill>
+                        <Pill tone={ageTone(c.daysLate)}>{c.daysLate} days</Pill>
                       </TD>
                       <TD className="max-w-[260px]">
                         {c.lastContact ? (
@@ -301,7 +305,7 @@ function FollowUpsContent() {
                         >
                           <Link
                             to="/statements"
-                            search={{ client: c.id }}
+                            search={{ client: c.clientId }}
                             aria-label={`Open statement for ${c.client}`}
                             title="Open statement"
                             className="lf-iconact"

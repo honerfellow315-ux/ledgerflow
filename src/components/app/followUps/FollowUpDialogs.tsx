@@ -21,11 +21,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Pill } from "@/components/app/timesheets/badges";
-import { getClientFollowUp } from "@/lib/actions/followUps";
+import { getInvoiceFollowUp } from "@/lib/actions/followUps";
 import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
-import { METHODS, ageTone, dayIso, type OverdueClient } from "@/lib/followUps/data";
+import { METHODS, ageTone, dayIso, type OverdueRow } from "@/lib/followUps/data";
 
 export interface FollowUpInput {
   method: string;
@@ -50,7 +50,7 @@ function LogForm({
   onCancel,
   onSave,
 }: {
-  client: OverdueClient;
+  client: OverdueRow;
   busy: boolean;
   onCancel: () => void;
   onSave: (input: FollowUpInput) => void;
@@ -64,8 +64,8 @@ function LogForm({
       <DialogHeader>
         <DialogTitle>Log a follow-up</DialogTitle>
         <DialogDescription>
-          {client.client}, {formatMoney(client.overdue)} overdue. Write what happened in your own
-          words.
+          {client.client}, invoice {client.number}, {formatMoney(client.overdue)} overdue. Write
+          what happened in your own words.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-3">
@@ -143,7 +143,7 @@ export function LogFollowUpDialog({
   onClose,
   onSave,
 }: {
-  client: OverdueClient | null;
+  client: OverdueRow | null;
   busy: boolean;
   onClose: () => void;
   onSave: (id: string, input: FollowUpInput) => void;
@@ -173,14 +173,14 @@ export function ClientDetailDialog({
   onLog,
   canLog,
 }: {
-  client: OverdueClient | null;
+  client: OverdueRow | null;
   onClose: () => void;
-  onLog: (c: OverdueClient) => void;
+  onLog: (c: OverdueRow) => void;
   canLog: boolean;
 }) {
   const detailQ = useQuery({
     queryKey: ["followUps", "detail", client?.id, client?.contactCount, client?.overdue],
-    queryFn: () => unwrap(getClientFollowUp({ data: { clientId: client?.id ?? "" } })),
+    queryFn: () => unwrap(getInvoiceFollowUp({ data: { invoiceId: client?.id ?? "" } })),
     enabled: client !== null,
   });
   const d = detailQ.data;
@@ -190,10 +190,11 @@ export function ClientDetailDialog({
         {client ? (
           <>
             <DialogHeader>
-              <DialogTitle>{client.client}</DialogTitle>
+              <DialogTitle>
+                {client.client}, {client.number}
+              </DialogTitle>
               <DialogDescription>
-                {formatMoney(client.overdue)} overdue across {client.invoiceCount}{" "}
-                {client.invoiceCount === 1 ? "invoice" : "invoices"}.
+                {formatMoney(client.overdue)} overdue, due {formatDate(client.dueDate)}.
               </DialogDescription>
             </DialogHeader>
 
@@ -217,16 +218,14 @@ export function ClientDetailDialog({
                       </tr>
                     </thead>
                     <tbody>
-                      {d.invoices.map((i) => (
-                        <tr key={i.id} className="border-b border-border last:border-0">
-                          <td className="px-3 py-2 font-medium">{i.number}</td>
-                          <td className="px-3 py-2">{formatDate(i.dueDate)}</td>
-                          <td className="px-3 py-2">
-                            <Pill tone={ageTone(i.daysLate)}>{i.daysLate} days</Pill>
-                          </td>
-                          <td className="num px-3 py-2 text-right">{formatMoney(i.outstanding)}</td>
-                        </tr>
-                      ))}
+                      <tr>
+                        <td className="px-3 py-2 font-medium">{d.number}</td>
+                        <td className="px-3 py-2">{formatDate(d.dueDate)}</td>
+                        <td className="px-3 py-2">
+                          <Pill tone={ageTone(d.daysLate)}>{d.daysLate} days</Pill>
+                        </td>
+                        <td className="num px-3 py-2 text-right">{formatMoney(d.overdue)}</td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -238,7 +237,7 @@ export function ClientDetailDialog({
                     </h3>
                     <div className="flex items-center gap-2">
                       <Button size="sm" variant="outline" asChild>
-                        <Link to="/statements" search={{ client: client.id }}>
+                        <Link to="/statements" search={{ client: client.clientId }}>
                           Open statement
                         </Link>
                       </Button>
@@ -251,7 +250,7 @@ export function ClientDetailDialog({
                   </div>
                   {d.contacts.length === 0 ? (
                     <p className="rounded-md border border-border bg-surface-muted/50 px-3 py-2.5 text-[13px] text-muted-foreground">
-                      This client has never been chased.
+                      This invoice has never been chased.
                     </p>
                   ) : (
                     <ol className="space-y-2.5 border-l border-border pl-4">
@@ -259,6 +258,11 @@ export function ClientDetailDialog({
                         <li key={c.id} className="text-[13px]">
                           <span className="font-medium text-foreground">{c.method}</span>{" "}
                           <span className="text-muted-foreground">by {c.by || "someone"}</span>
+                          {c.earlier ? (
+                            <span className="ml-1.5 text-xs text-muted-foreground">
+                              (earlier chase, whole client)
+                            </span>
+                          ) : null}
                           <p className="mt-0.5 whitespace-pre-wrap text-foreground">{c.note}</p>
                           <div className="num text-xs text-muted-foreground">{when(c.at)}</div>
                         </li>

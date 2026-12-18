@@ -5,32 +5,29 @@
  * as the Statements screen (buildInvoiceViews + applyClientCredit), so the two always agree.
  */
 
-export interface OverdueInvoice {
-  id: string;
-  number: string;
-  dueDate: string;
-  /** What is still owed after payments, credit notes and carried-forward credit. */
-  outstanding: number;
-  daysLate: number;
-}
-
 export interface Contact {
   id: string;
   at: string;
   method: string;
   note: string;
   by: string;
+  /** An older chase made against the whole client, before follow-ups worked per invoice. */
+  earlier?: boolean;
 }
 
 export type FollowState = "overdue" | "today" | "later" | "none";
 
-/** One row of the list. */
-export interface OverdueClient {
+/** One row of the list: a single overdue invoice (never merged with the client's other invoices). */
+export interface OverdueRow {
+  /** The invoice id. */
   id: string;
+  clientId: string;
   client: string;
+  number: string;
+  dueDate: string;
+  /** What is still owed on this invoice after payments, credit notes and carried-forward credit. */
   overdue: number;
-  invoiceCount: number;
-  oldest: number;
+  daysLate: number;
   nextFollowUp: string | null;
   promisedDate: string | null;
   /** The promised date has passed and the money is still overdue. */
@@ -40,10 +37,14 @@ export interface OverdueClient {
   lastContact: { method: string; at: string; note: string } | null;
 }
 
-export interface ClientFollowUp {
+export interface InvoiceFollowUp {
   id: string;
+  clientId: string;
   client: string;
-  invoices: OverdueInvoice[];
+  number: string;
+  dueDate: string;
+  overdue: number;
+  daysLate: number;
   contacts: Contact[];
   /** How many contacts exist in all (the list shows the latest 100). */
   contactCount: number;
