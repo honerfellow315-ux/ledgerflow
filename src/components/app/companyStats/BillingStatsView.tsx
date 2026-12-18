@@ -55,6 +55,12 @@ export function BillingStatsView({ data, companyName, clientId, onPickClient }: 
 
   const label = months.length === 1 ? "this month" : `last ${months.length} months`;
   const maxBilled = Math.max(0, ...clients.map((c) => c.billed));
+  const pickedClient = clientId ? clients.find((c) => c.clientId === clientId) : undefined;
+  const scopeName = pickedClient
+    ? `${pickedClient.clientName}${companyName ? ` (${companyName})` : ""}`
+    : (companyName ?? "All companies");
+  const collectedPct =
+    period.billed > 0 ? Math.max(0, Math.round((period.received / period.billed) * 100)) : 0;
 
   return (
     <div className="space-y-5">
@@ -106,6 +112,54 @@ export function BillingStatsView({ data, companyName, clientId, onPickClient }: 
           tone="default"
         />
       </div>
+
+      <Panel>
+        <PanelHeader
+          title="Receivables Overview"
+          description={`${scopeName}, ${label}. Change Company or Client above to see only that one.`}
+        />
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <OverviewFigure
+            label="Work done (billed)"
+            value={formatMoney(period.billed)}
+            note={`${countText(period.invoiceCount)} invoices`}
+          />
+          <OverviewFigure
+            label="Money received"
+            value={formatMoney(period.received)}
+            note={`${collectedPct}% of the work done`}
+            tone="good"
+          />
+          <OverviewFigure
+            label="Still to receive"
+            value={formatMoney(period.outstanding)}
+            note={`${formatMoney(period.overdue)} of it is overdue`}
+            tone={period.overdue > 0 ? "bad" : "default"}
+          />
+          <OverviewFigure
+            label="Unapproved invoices"
+            value={countText(period.unapprovedCount)}
+            note={`${formatMoney(period.unapprovedBilled)} waiting for approval`}
+            tone={period.unapprovedCount > 0 ? "warn" : "good"}
+          />
+        </div>
+        <div className="px-4 pb-4">
+          <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+            <span>Collected so far</span>
+            <span className="num font-medium text-foreground">{collectedPct}%</span>
+          </div>
+          <div
+            className="h-2 overflow-hidden rounded-full bg-white/[0.08]"
+            role="img"
+            aria-label={`${collectedPct}% of the billed amount has been received`}
+          >
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-brand-mark to-[oklch(0.65_0.14_190)]"
+              style={{ width: `${Math.min(100, collectedPct)}%` }}
+            />
+          </div>
+        </div>
+      </Panel>
 
       <Panel>
         <PanelHeader
@@ -306,5 +360,33 @@ function BillingMonthRow({ m, prev }: { m: BillingMonth; prev: BillingMonth | nu
           : "—"}
       </TD>
     </TR>
+  );
+}
+
+function OverviewFigure({
+  label,
+  value,
+  note,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  note: string;
+  tone?: "default" | "good" | "warn" | "bad";
+}) {
+  const color =
+    tone === "good"
+      ? "text-success"
+      : tone === "warn"
+        ? "text-warning"
+        : tone === "bad"
+          ? "text-destructive"
+          : "text-foreground";
+  return (
+    <div className="rounded-lg border border-border px-3 py-2.5">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("num mt-0.5 text-lg font-semibold", color)}>{value}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>
+    </div>
   );
 }

@@ -42,6 +42,7 @@ import {
 import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
+import { cn } from "@/lib/utils";
 import { WAIT_BUCKETS, waitTone, type ApprovalRow } from "@/lib/approvalFollowUps/data";
 
 export const Route = createFileRoute("/approval-follow-ups/")({
@@ -75,6 +76,8 @@ function ApprovalFollowUpsContent() {
 
   const [filter, setFilter] = useState<ApprovalFilter>("all");
   const [status, setStatus] = useState<ApprovalStatusFilter>("all");
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [clientId, setClientId] = useState<string | null>(null);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [q, setQ] = useState("");
@@ -93,13 +96,26 @@ function ApprovalFollowUpsContent() {
   }, [q]);
 
   const listQ = useQuery({
-    queryKey: ["approvalFollowUps", "list", filter, status, fromDate, toDate, search, page],
+    queryKey: [
+      "approvalFollowUps",
+      "list",
+      filter,
+      status,
+      companyId,
+      clientId,
+      fromDate,
+      toDate,
+      search,
+      page,
+    ],
     queryFn: () =>
       unwrap(
         listApprovalFollowUps({
           data: {
             filter,
             status,
+            companyId,
+            clientId,
             dateFrom: fromDate,
             dateTo: toDate,
             search,
@@ -115,6 +131,16 @@ function ApprovalFollowUpsContent() {
   const rows = data?.rows ?? [];
   const sum = data?.summary;
   const total = data?.total ?? 0;
+  const companyOptions = data?.options.companies ?? [];
+  // Only the clients of the chosen company are offered.
+  const clientOptions = (data?.options.clients ?? []).filter(
+    (c) => !companyId || c.companyId === companyId,
+  );
+  const scopeLabel = clientId
+    ? (clientOptions.find((c) => c.id === clientId)?.name ?? "Selected client")
+    : companyId
+      ? (companyOptions.find((c) => c.id === companyId)?.name ?? "Selected company")
+      : "All companies";
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   if (!ready) return null;
@@ -179,65 +205,115 @@ function ApprovalFollowUpsContent() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SummaryCard
-          label="Approved invoices"
-          value={String(sum?.approved.count ?? 0)}
-          sublabel={`${formatMoney(sum?.approved.amount ?? 0)} in total (${approvedPct}% of all invoices)`}
-          icon={CheckCircle2}
-          tone="success"
-        />
-        <SummaryCard
-          label="Unapproved invoices"
-          value={String(sum?.unapproved.count ?? 0)}
-          sublabel={`${formatMoney(sum?.unapproved.amount ?? 0)} in total, ${sum?.clients ?? 0} clients`}
-          icon={Hourglass}
-          tone={sum?.unapproved.count ? "warning" : "success"}
-        />
-      </div>
+      <FilterBar inline>
+        <Select
+          value={companyId ?? "all"}
+          onValueChange={(v) => {
+            setCompanyId(v === "all" ? null : v);
+            setClientId(null); // the old client may belong to another company
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="h-8 w-48 text-[13px]" aria-label="Company">
+            <SelectValue placeholder="Company" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All companies</SelectItem>
+            {companyOptions.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={clientId ?? "all"}
+          onValueChange={(v) => {
+            setClientId(v === "all" ? null : v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="h-8 w-56 text-[13px]" aria-label="Client">
+            <SelectValue placeholder="Client" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All clients</SelectItem>
+            {clientOptions.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span className="text-xs text-muted-foreground">
+          Showing: <span className="font-medium text-foreground">{scopeLabel}</span>
+        </span>
+      </FilterBar>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {card(
-          "Follow-up due",
-          sum?.due ?? 0,
-          "Today or already late",
-          "due",
-          sum?.due ? "warning" : "success",
-        )}
-        {card("Promised", sum?.promised ?? 0, "Gave a date", "promised", "default")}
-        {card(
-          "Never chased",
-          sum?.never ?? 0,
-          "No contact logged on the invoice",
-          "never",
-          sum?.never ? "warning" : "success",
-        )}
-      </div>
-
-      <Panel>
-        <PanelHeader
-          title="How long are they waiting?"
-          description="Unapproved amount by invoice age"
-        />
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          {WAIT_BUCKETS.map((b, i) => (
-            <div key={b.label} className="rounded-lg border border-border px-3 py-2.5">
-              <p className="text-xs text-muted-foreground">{b.label}</p>
-              <p className="num mt-0.5 text-base font-semibold text-foreground">
-                {formatMoney(sum?.buckets[i] ?? 0)}
-              </p>
-              <div className="mt-2 h-1.5 rounded-full bg-muted" aria-hidden="true">
-                <div
-                  className={
-                    i >= 2 ? "h-1.5 rounded-full bg-destructive" : "h-1.5 rounded-full bg-warning"
-                  }
-                  style={{ width: `${Math.round(((sum?.buckets[i] ?? 0) / bucketMax) * 100)}%` }}
-                />
-              </div>
-            </div>
-          ))}
+      <div
+        aria-busy={listQ.isPlaceholderData}
+        className={cn("space-y-5", listQ.isPlaceholderData && "opacity-60 transition-opacity")}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SummaryCard
+            label="Approved invoices"
+            value={String(sum?.approved.count ?? 0)}
+            sublabel={`${formatMoney(sum?.approved.amount ?? 0)} in total (${approvedPct}% of all invoices)`}
+            icon={CheckCircle2}
+            tone="success"
+          />
+          <SummaryCard
+            label="Unapproved invoices"
+            value={String(sum?.unapproved.count ?? 0)}
+            sublabel={`${formatMoney(sum?.unapproved.amount ?? 0)} in total, ${sum?.clients ?? 0} ${sum?.clients === 1 ? "client" : "clients"}`}
+            icon={Hourglass}
+            tone={sum?.unapproved.count ? "warning" : "success"}
+          />
         </div>
-      </Panel>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {card(
+            "Follow-up due",
+            sum?.due ?? 0,
+            "Today or already late",
+            "due",
+            sum?.due ? "warning" : "success",
+          )}
+          {card("Promised", sum?.promised ?? 0, "Gave a date", "promised", "default")}
+          {card(
+            "Never chased",
+            sum?.never ?? 0,
+            "No contact logged on the invoice",
+            "never",
+            sum?.never ? "warning" : "success",
+          )}
+        </div>
+
+        <Panel>
+          <PanelHeader
+            title="How long are they waiting?"
+            description="Unapproved amount by invoice age"
+          />
+          <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+            {WAIT_BUCKETS.map((b, i) => (
+              <div key={b.label} className="rounded-lg border border-border px-3 py-2.5">
+                <p className="text-xs text-muted-foreground">{b.label}</p>
+                <p className="num mt-0.5 text-base font-semibold text-foreground">
+                  {formatMoney(sum?.buckets[i] ?? 0)}
+                </p>
+                <div className="mt-2 h-1.5 rounded-full bg-muted" aria-hidden="true">
+                  <div
+                    className={
+                      i >= 2 ? "h-1.5 rounded-full bg-destructive" : "h-1.5 rounded-full bg-warning"
+                    }
+                    style={{ width: `${Math.round(((sum?.buckets[i] ?? 0) / bucketMax) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
 
       <Panel>
         <PanelHeader
@@ -279,13 +355,21 @@ function ApprovalFollowUpsContent() {
                   setPage(1);
                 }}
               />
-              {filter !== "all" || status !== "all" || fromDate || toDate || q ? (
+              {filter !== "all" ||
+              status !== "all" ||
+              companyId ||
+              clientId ||
+              fromDate ||
+              toDate ||
+              q ? (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => {
                     setFilter("all");
                     setStatus("all");
+                    setCompanyId(null);
+                    setClientId(null);
                     setFromDate("");
                     setToDate("");
                     setQ("");

@@ -176,6 +176,7 @@ export async function loadBillingStats(args: BillingArgs): Promise<CompanyStatsR
              count(*)::int AS n,
              (count(*) FILTER (WHERE i.approved))::int AS approved,
              COALESCE(sum(i.amount_ex_vat), 0)::float8 AS billed,
+             COALESCE(sum(i.amount_ex_vat) FILTER (WHERE NOT i.approved), 0)::float8 AS unapproved_billed,
              COALESCE(sum(p.paid), 0)::float8 AS received
       FROM invoices i
       JOIN clients c ON c.id = i.client_id
@@ -236,9 +237,11 @@ export async function loadBillingStats(args: BillingArgs): Promise<CompanyStatsR
     const approved = num(r["approved"]);
     const billed = num(r["billed"]);
     const received = num(r["received"]);
+    const unapprovedBilled = num(r["unapproved_billed"]);
     allTime.invoiceCount += n;
     allTime.approvedCount += approved;
     allTime.unapprovedCount += n - approved;
+    allTime.unapprovedBilled += unapprovedBilled;
     allTime.billed += billed;
     allTime.received += received;
     const m = monthAcc.get(sm);
@@ -246,6 +249,7 @@ export async function loadBillingStats(args: BillingArgs): Promise<CompanyStatsR
     m.invoiceCount += n;
     m.approvedCount += approved;
     m.unapprovedCount += n - approved;
+    m.unapprovedBilled += unapprovedBilled;
     m.billed += billed;
     m.received += received;
     const c = clientRow(
@@ -332,6 +336,7 @@ function finishBilling(
 ): CompanyStatsResult {
   const roundTotals = <T extends BillingTotals>(t: T): T => ({
     ...t,
+    unapprovedBilled: round2(t.unapprovedBilled),
     billed: round2(t.billed),
     received: round2(t.received),
     outstanding: round2(t.outstanding),

@@ -36,6 +36,7 @@ export interface BillingTotals {
   invoiceCount: number;
   approvedCount: number;
   unapprovedCount: number;
+  unapprovedBilled: number; // invoice amounts (ex VAT) of the unapproved invoices
   billed: number; // invoice totals (same money rules as Owner Overview)
   received: number; // payments received against those invoices
   outstanding: number; // as of today
@@ -105,6 +106,7 @@ export function emptyBillingTotals(): BillingTotals {
     invoiceCount: 0,
     approvedCount: 0,
     unapprovedCount: 0,
+    unapprovedBilled: 0,
     billed: 0,
     received: 0,
     outstanding: 0,

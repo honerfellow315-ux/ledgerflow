@@ -14,8 +14,15 @@ import { uid } from "../server/id";
 import { round2 } from "../ledger/calc";
 import { isRealDay } from "../tasks/rules";
 import { loadApprovals } from "../server/approvalFollowUps";
+import { assertScopeAllows, getBillingScope } from "../server/companyScope";
+import { loadBillingOptions } from "../server/companyStats";
+import type { StatsClientOption, StatsCompanyOption } from "../companyStats/data";
 import { METHODS, type Contact } from "../followUps/data";
-import type { ApprovalRow, InvoiceApprovalFollowUp } from "../approvalFollowUps/data";
+import {
+  WAIT_BUCKETS,
+  type ApprovalRow,
+  type InvoiceApprovalFollowUp,
+} from "../approvalFollowUps/data";
 
 async function requireAccess() {
   await requirePermission("invoices", "view");
@@ -33,11 +40,16 @@ export interface ApprovalFollowUpPage {
   total: number;
   page: number;
   pageSize: number;
+  /** Companies and clients this user may pick in the filters. */
+  options: { companies: StatsCompanyOption[]; clients: StatsClientOption[] };
+  /**
+   * Every figure here follows the Company, Client and date filters. The due / promised / never
+   * counts also follow the status filter (but not the search box).
+   */
   summary: {
     approved: { count: number; amount: number };
     unapproved: { count: number; amount: number };
     clients: number;
-    /** The three counts below follow the status and date filters (not the search box). */
     due: number;
     promised: number;
     never: number;
@@ -53,6 +65,8 @@ export const listApprovalFollowUps = createServerFn({ method: "GET" })
     z.object({
       filter: z.enum(["all", "due", "promised", "never"]).default("all"),
       status: z.enum(["all", "unapproved", "approved"]).default("all"),
+      companyId: z.string().min(1).nullable().default(null),
+      clientId: z.string().min(1).nullable().default(null),
       dateFrom: optionalDay.default(""),
       dateTo: optionalDay.default(""),
       search: z.string().trim().max(80).default(""),
@@ -64,11 +78,31 @@ export const listApprovalFollowUps = createServerFn({ method: "GET" })
     await requireAccess();
     const set = await loadApprovals();
 
-    const base = set.rows.filter((r) => {
-      if (data.status === "approved" && !r.approved) return false;
-      if (data.status === "unapproved" && r.approved) return false;
+    // Only the companies and clients this user may see; the filters narrow it further.
+    const scope = await getBillingScope();
+    if (data.companyId) assertScopeAllows(scope, data.companyId);
+    const opts = await loadBillingOptions(scope);
+    const companyOf = new Map(opts.clients.map((c) => [c.id, c.companyId]));
+    if (data.clientId && !companyOf.has(data.clientId)) {
+      throw new Response("Unknown client", { status: 400 });
+    }
+
+    // Company, client and date decide what every card shows (status is applied after this).
+    const scoped = set.rows.filter((r) => {
+      if (!companyOf.has(r.clientId)) return false;
+      if (data.companyId && companyOf.get(r.clientId) !== data.companyId) return false;
+      if (data.clientId && r.clientId !== data.clientId) return false;
       if (data.dateFrom && r.invoiceDate < data.dateFrom) return false;
       if (data.dateTo && r.invoiceDate > data.dateTo) return false;
+      return true;
+    });
+    const approvedRows = scoped.filter((r) => r.approved);
+    const unapprovedRows = scoped.filter((r) => !r.approved);
+    const sumOf = (rows: typeof scoped) => round2(rows.reduce((a, r) => a + r.total, 0));
+
+    const base = scoped.filter((r) => {
+      if (data.status === "approved" && !r.approved) return false;
+      if (data.status === "unapproved" && r.approved) return false;
       return true;
     });
 
@@ -97,14 +131,17 @@ export const listApprovalFollowUps = createServerFn({ method: "GET" })
       total: filtered.length,
       page: data.page,
       pageSize: data.pageSize,
+      options: { companies: opts.billing, clients: opts.clients },
       summary: {
-        approved: set.approved,
-        unapproved: set.unapproved,
-        clients: set.clientCount,
+        approved: { count: approvedRows.length, amount: sumOf(approvedRows) },
+        unapproved: { count: unapprovedRows.length, amount: sumOf(unapprovedRows) },
+        clients: new Set(unapprovedRows.map((r) => r.clientId)).size,
         due: base.filter((r) => r.state === "overdue" || r.state === "today").length,
         promised: base.filter((r) => r.promisedDate !== null).length,
         never: base.filter((r) => r.contactCount === 0).length,
-        buckets: set.buckets,
+        buckets: WAIT_BUCKETS.map((b) =>
+          sumOf(unapprovedRows.filter((r) => r.daysWaiting >= b.min && r.daysWaiting <= b.max)),
+        ),
       },
     };
   });

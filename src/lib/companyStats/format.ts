@@ -82,6 +82,7 @@ export function sumBilling(months: BillingMonth[]): BillingTotals {
     invoiceCount: 0,
     approvedCount: 0,
     unapprovedCount: 0,
+    unapprovedBilled: 0,
     billed: 0,
     received: 0,
     outstanding: 0,
@@ -93,6 +94,7 @@ export function sumBilling(months: BillingMonth[]): BillingTotals {
     t.invoiceCount += m.invoiceCount;
     t.approvedCount += m.approvedCount;
     t.unapprovedCount += m.unapprovedCount;
+    t.unapprovedBilled += m.unapprovedBilled;
     t.billed += m.billed;
     t.received += m.received;
     t.outstanding += m.outstanding;
@@ -100,6 +102,7 @@ export function sumBilling(months: BillingMonth[]): BillingTotals {
     t.creditNoteCount += m.creditNoteCount;
     t.creditNoteTotal += m.creditNoteTotal;
   }
+  t.unapprovedBilled = round2(t.unapprovedBilled);
   t.billed = round2(t.billed);
   t.received = round2(t.received);
   t.outstanding = round2(t.outstanding);
