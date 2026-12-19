@@ -140,6 +140,8 @@ function HolidaySheetContent() {
   const [showAll, setShowAll] = useState(false);
   /** "all" = every month of the year, otherwise one month (yyyy-mm) */
   const [month, setMonth] = useState("all");
+  /** "all" or one guard status (Active, P45, Need P45, Terminated) */
+  const [status, setStatus] = useState("all");
   const canEdit = can("payroll", "edit");
 
   const key = ["holidaySheet", year] as const;
@@ -159,6 +161,7 @@ function HolidaySheetContent() {
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return data.rows.filter((r) => {
+      if (status !== "all" && r.status !== status) return false;
       if (!showAll && !hasData(r)) return false;
       if (
         month !== "all" &&
@@ -174,7 +177,7 @@ function HolidaySheetContent() {
         r.ni.toLowerCase().replace(/\s/g, "").includes(needle.replace(/\s/g, ""))
       );
     });
-  }, [data.rows, query, showAll, month]);
+  }, [data.rows, query, showAll, month, status]);
 
   const summary = useMemo(() => {
     let taken = 0;
@@ -302,6 +305,19 @@ function HolidaySheetContent() {
               {yearMonths.map((m) => (
                 <SelectItem key={m} value={m}>
                   {monthShort(m)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger className="h-8 w-36 text-[13px]" aria-label="Filter by status">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {Object.keys(STATUS_STYLE).map((st) => (
+                <SelectItem key={st} value={st}>
+                  {st}
                 </SelectItem>
               ))}
             </SelectContent>
