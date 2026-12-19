@@ -136,6 +136,7 @@ function AccessPanel({
   const selected = useMemo(() => new Set(choice.ids), [choice.ids]);
   const validSelectedCount = companies.filter((c) => selected.has(c.id)).length;
   const showSearch = companies.length > 6;
+  const allMode = choice.mode === "all";
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? companies.filter((c) => c.name.toLowerCase().includes(q)) : companies;
@@ -160,102 +161,104 @@ function AccessPanel({
         <p className="text-xs text-muted-foreground">{text.helper}</p>
       </div>
 
-      {choice.mode === "selected" ? (
-        companies.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border-strong px-4 py-6 text-center text-[13px] text-muted-foreground">
-            There are no {text.noun} companies yet. Add one first, then come back here.
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-muted-foreground" aria-live="polite">
-                {validSelectedCount} of {companies.length} selected
-              </span>
-              <span className="flex items-center gap-1 text-muted-foreground">
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() =>
-                    onChange({
-                      mode: "selected",
-                      ids: [...new Set([...choice.ids, ...visible.map((c) => c.id)])],
-                    })
-                  }
-                  className="cursor-pointer rounded px-1.5 py-0.5 font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Select all
-                </button>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    const hide = new Set(visible.map((c) => c.id));
-                    onChange({ mode: "selected", ids: choice.ids.filter((id) => !hide.has(id)) });
-                  }}
-                  className="cursor-pointer rounded px-1.5 py-0.5 font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Clear
-                </button>
-              </span>
-            </div>
-
-            {showSearch ? (
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search companies"
-                  aria-label={`Search ${text.noun} companies`}
-                  className="pl-9"
-                />
-              </div>
-            ) : null}
-
-            <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-              {visible.length === 0 ? (
-                <li className="px-3.5 py-5 text-center text-[13px] text-muted-foreground">
-                  No company matches “{query.trim()}”.
-                </li>
-              ) : (
-                visible.map((c) => (
-                  <li key={c.id}>
-                    <label
-                      className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-md px-3.5 py-2.5 text-[13px] transition-colors hover:bg-accent/60",
-                        disabled && "cursor-not-allowed opacity-60 hover:bg-transparent",
-                      )}
-                    >
-                      <Checkbox
-                        checked={selected.has(c.id)}
-                        disabled={disabled}
-                        onCheckedChange={(v) => toggle(c.id, v === true)}
-                      />
-                      <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                      {!c.active ? (
-                        <span className="shrink-0 text-xs text-muted-foreground">Inactive</span>
-                      ) : null}
-                    </label>
-                  </li>
-                ))
-              )}
-            </ul>
-
-            {validSelectedCount === 0 ? (
-              <p
-                role="status"
-                className="rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning"
+      {companies.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border-strong px-4 py-6 text-center text-[13px] text-muted-foreground">
+          There are no {text.noun} companies yet. Add one first, then come back here.
+        </p>
+      ) : (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground" aria-live="polite">
+              {allMode
+                ? `All ${companies.length} companies are allowed`
+                : `${validSelectedCount} of ${companies.length} selected`}
+            </span>
+            <span
+              className={cn("flex items-center gap-1 text-muted-foreground", allMode && "hidden")}
+            >
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() =>
+                  onChange({
+                    mode: "selected",
+                    ids: [...new Set([...choice.ids, ...visible.map((c) => c.id)])],
+                  })
+                }
+                className="cursor-pointer rounded px-1.5 py-0.5 font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                This user will not see any {text.noun} data.
-              </p>
-            ) : null}
+                Select all
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  const hide = new Set(visible.map((c) => c.id));
+                  onChange({ mode: "selected", ids: choice.ids.filter((id) => !hide.has(id)) });
+                }}
+                className="cursor-pointer rounded px-1.5 py-0.5 font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Clear
+              </button>
+            </span>
           </div>
-        )
-      ) : null}
+
+          {showSearch ? (
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search companies"
+                aria-label={`Search ${text.noun} companies`}
+                className="pl-9"
+              />
+            </div>
+          ) : null}
+
+          <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+            {visible.length === 0 ? (
+              <li className="px-3.5 py-5 text-center text-[13px] text-muted-foreground">
+                No company matches “{query.trim()}”.
+              </li>
+            ) : (
+              visible.map((c) => (
+                <li key={c.id}>
+                  <label
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-md px-3.5 py-2.5 text-[13px] transition-colors hover:bg-accent/60",
+                      (disabled || allMode) && "cursor-not-allowed opacity-60 hover:bg-transparent",
+                    )}
+                  >
+                    <Checkbox
+                      checked={allMode || selected.has(c.id)}
+                      disabled={disabled || allMode}
+                      onCheckedChange={(v) => toggle(c.id, v === true)}
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                    {!c.active ? (
+                      <span className="shrink-0 text-xs text-muted-foreground">Inactive</span>
+                    ) : null}
+                  </label>
+                </li>
+              ))
+            )}
+          </ul>
+
+          {!allMode && validSelectedCount === 0 ? (
+            <p
+              role="status"
+              className="rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning"
+            >
+              This user will not see any {text.noun} data.
+            </p>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

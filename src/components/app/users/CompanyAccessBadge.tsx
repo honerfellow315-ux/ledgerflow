@@ -1,5 +1,6 @@
 import { Building2, ShieldCheck } from "@/lib/icons";
 import { cn } from "@/lib/utils";
+import type { AccessSummary } from "@/lib/actions/companyAccess";
 
 /**
  * Reads the two company-access modes off a user row. The columns are added by the
@@ -49,5 +50,47 @@ export function CompanyAccessBadge({
       <Building2 className="size-3" aria-hidden="true" />
       {unrestricted ? "All companies" : "Restricted"}
     </span>
+  );
+}
+
+function AccessLine({ label, summary }: { label: string; summary: AccessSummary | undefined }) {
+  let body: React.ReactNode;
+  if (!summary) {
+    body = <span className="text-muted-foreground">…</span>;
+  } else if (summary.mode === "all") {
+    body = <span className="font-medium text-foreground">All companies ({summary.total})</span>;
+  } else if (summary.names.length === 0) {
+    body = <span className="font-semibold text-destructive">None (no access)</span>;
+  } else {
+    body = (
+      <span className="font-medium text-foreground" title={summary.names.join(", ")}>
+        {summary.names.join(", ")}
+      </span>
+    );
+  }
+  return (
+    <div className="flex max-w-[28rem] items-baseline gap-1.5 whitespace-normal text-[12px] leading-snug">
+      <span className="w-14 shrink-0 text-muted-foreground">{label}</span>
+      {body}
+    </div>
+  );
+}
+
+/** The company names a user may reach, billing and payroll on separate lines. */
+export function CompanyAccessNames({
+  role,
+  billing,
+  payroll,
+}: {
+  role: "admin" | "user";
+  billing: AccessSummary | undefined;
+  payroll: AccessSummary | undefined;
+}) {
+  if (role === "admin") return <CompanyAccessBadge role="admin" />;
+  return (
+    <div className="space-y-1">
+      <AccessLine label="Billing" summary={billing} />
+      <AccessLine label="Payroll" summary={payroll} />
+    </div>
   );
 }

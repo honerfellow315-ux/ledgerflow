@@ -24,6 +24,7 @@ import { errorMessage } from "@/lib/payroll/queries";
 import { getHolidaySheet, setHolidayBalance } from "@/lib/actions/holidaySheet";
 import { exportHolidayWorkbook } from "@/lib/holiday/excel";
 import {
+  financialYearMonths,
   financialYearOf,
   monthLong,
   monthShort,
@@ -137,6 +138,8 @@ function HolidaySheetContent() {
   const [tab, setTab] = useState<"entry" | "paid">("entry");
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
+  /** "all" = every month of the year, otherwise one month (yyyy-mm) */
+  const [month, setMonth] = useState("all");
   const canEdit = can("payroll", "edit");
 
   const key = ["holidaySheet", year] as const;
@@ -145,6 +148,11 @@ function HolidaySheetContent() {
     queryFn: () => unwrap(getHolidaySheet({ data: { year } })),
   });
   const data: HolidaySheetData = q.data ?? { year, months: [], rows: [] };
+  const yearMonths = useMemo(() => financialYearMonths(year), [year]);
+  const shownMonths = useMemo(
+    () => (month === "all" ? data.months : data.months.filter((m) => m === month)),
+    [data.months, month],
+  );
 
   const hasData = (r: HolidayRow) =>
     Object.keys(r.paid).length > 0 || Object.keys(r.balances).length > 0 || r.uniformMonth !== "";
@@ -152,26 +160,34 @@ function HolidaySheetContent() {
     const needle = query.trim().toLowerCase();
     return data.rows.filter((r) => {
       if (!showAll && !hasData(r)) return false;
+      if (
+        month !== "all" &&
+        !showAll &&
+        r.paid[month] === undefined &&
+        r.balances[month] === undefined &&
+        r.uniformMonth !== month
+      )
+        return false;
       if (!needle) return true;
       return (
         r.name.toLowerCase().includes(needle) ||
         r.ni.toLowerCase().replace(/\s/g, "").includes(needle.replace(/\s/g, ""))
       );
     });
-  }, [data.rows, query, showAll]);
+  }, [data.rows, query, showAll, month]);
 
   const summary = useMemo(() => {
     let taken = 0;
     let pending = 0;
     let amount = 0;
     for (const r of rows) {
-      const t = totalsOf(r, data.months);
+      const t = totalsOf(r, shownMonths);
       taken += t.taken;
       pending += t.pending;
       amount += t.paidAmount;
     }
     return { taken: round2(taken), pending: round2(pending), amount: round2(amount) };
-  }, [rows, data.months]);
+  }, [rows, shownMonths]);
 
   async function saveBalance(row: HolidayRow, month: string, value: number | null) {
     const before = qc.getQueryData<HolidaySheetData>(key);
@@ -233,7 +249,8 @@ function HolidaySheetContent() {
                 items={[
                   {
                     label: "Export Excel",
-                    onSelect: () => void exportHolidayWorkbook({ ...data, rows }),
+                    onSelect: () =>
+                      void exportHolidayWorkbook({ ...data, months: shownMonths, rows }),
                     disabled: rows.length === 0,
                   },
                 ]}
@@ -258,7 +275,13 @@ function HolidaySheetContent() {
               Holiday Paid Sheet
             </Button>
           </div>
-          <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+          <Select
+            value={String(year)}
+            onValueChange={(v) => {
+              setYear(Number(v));
+              setMonth("all");
+            }}
+          >
             <SelectTrigger className="h-8 w-44 text-[13px]">
               <SelectValue />
             </SelectTrigger>
@@ -266,6 +289,19 @@ function HolidaySheetContent() {
               {years.map((y) => (
                 <SelectItem key={y} value={String(y)}>
                   {yearLabel(y)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={month} onValueChange={setMonth}>
+            <SelectTrigger className="h-8 w-36 text-[13px]" aria-label="Filter by month">
+              <SelectValue placeholder="Month" />
+            </SelectTrigger>
+            <SelectContent className="max-h-64">
+              <SelectItem value="all">All months</SelectItem>
+              {yearMonths.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {monthShort(m)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -308,7 +344,7 @@ function HolidaySheetContent() {
                   {head}
                   {tab === "entry" ? <TH>Uniform Paid Month</TH> : null}
                   <TH align="right">Hourly Rate</TH>
-                  {data.months.map((m) => (
+                  {shownMonths.map((m) => (
                     <TH key={m} align="right">
                       {monthShort(m)}
                     </TH>
@@ -331,7 +367,7 @@ function HolidaySheetContent() {
               </THead>
               <TBody>
                 {rows.map((r) => {
-                  const t = totalsOf(r, data.months);
+                  const t = totalsOf(r, shownMonths);
                   return (
                     <TR key={r.staffId}>
                       <TD className="font-medium">{r.name}</TD>
@@ -344,7 +380,7 @@ function HolidaySheetContent() {
                       <TD mono align="right">
                         {r.rate ? r.rate.toFixed(2) : ""}
                       </TD>
-                      {data.months.map((m) =>
+                      {shownMonths.map((m) =>
                         tab === "entry" ? (
                           <TD key={m} align="right" className="px-1">
                             <BalanceCell

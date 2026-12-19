@@ -45,7 +45,9 @@ import { SummaryCard } from "@/components/app/SummaryCard";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { CompanyAccessDialog } from "@/components/app/users/CompanyAccessDialog";
-import { CompanyAccessBadge, accessModesOf } from "@/components/app/users/CompanyAccessBadge";
+import { CompanyAccessNames } from "@/components/app/users/CompanyAccessBadge";
+import { listAllCompanyAccess } from "@/lib/actions/companyAccess";
+import { unwrap } from "@/lib/unwrap";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
@@ -116,6 +118,10 @@ function UsersPageContent() {
   const { isAdmin, ready } = usePermissions();
   const qc = useQueryClient();
   const usersQ = useQuery({ queryKey: ["users"], queryFn: () => listUsers() });
+  const accessQ = useQuery({
+    queryKey: ["users", "company-access"],
+    queryFn: () => unwrap(listAllCompanyAccess()),
+  });
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<UserRow | null>(null);
@@ -235,7 +241,11 @@ function UsersPageContent() {
                       </span>
                     </TD>
                     <TD>
-                      <CompanyAccessBadge role={u.role} {...accessModesOf(u)} />
+                      <CompanyAccessNames
+                        role={u.role}
+                        billing={accessQ.data?.[u.id]?.billing}
+                        payroll={accessQ.data?.[u.id]?.payroll}
+                      />
                     </TD>
                     <TD align="right">
                       <div className="flex justify-end gap-1">

@@ -156,3 +156,63 @@ export const listCompaniesForAccess = createServerFn({ method: "GET" }).handler(
     };
   },
 );
+
+export interface AccessSummary {
+  mode: "all" | "selected";
+  /** Names of the companies the user may see (only when mode is "selected"). */
+  names: string[];
+  /** How many companies exist in total (for the "All (N)" text). */
+  total: number;
+}
+
+/** For the Users table: per user, which billing and payroll companies they may reach, by name. */
+export const listAllCompanyAccess = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Record<string, { billing: AccessSummary; payroll: AccessSummary }>> => {
+    await requireAdmin();
+    const [userRows, accessRows, billing, payroll] = await Promise.all([
+      db
+        .select({ id: users.id, billing: users.billingAccess, payroll: users.payrollAccess })
+        .from(users),
+      db
+        .select({
+          userId: userCompanyAccess.userId,
+          kind: userCompanyAccess.kind,
+          companyId: userCompanyAccess.companyId,
+        })
+        .from(userCompanyAccess),
+      db
+        .select({ id: companies.id, name: companies.name })
+        .from(companies)
+        .where(isNull(companies.deletedAt))
+        .orderBy(asc(companies.name)),
+      db
+        .select({ id: payrollCompanies.id, name: payrollCompanies.name })
+        .from(payrollCompanies)
+        .orderBy(asc(payrollCompanies.orderIndex), asc(payrollCompanies.name)),
+    ]);
+    const billingNames = new Map(billing.map((c) => [c.id, c.name]));
+    const payrollNames = new Map(payroll.map((c) => [c.id, c.name]));
+    const out: Record<string, { billing: AccessSummary; payroll: AccessSummary }> = {};
+    for (const u of userRows) {
+      const namesFor = (kind: "billing" | "payroll", lookup: Map<string, string>) =>
+        accessRows
+          .filter((r) => r.userId === u.id && r.kind === kind)
+          .map((r) => lookup.get(r.companyId))
+          .filter((n): n is string => !!n)
+          .sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+      out[u.id] = {
+        billing: {
+          mode: u.billing,
+          names: u.billing === "selected" ? namesFor("billing", billingNames) : [],
+          total: billing.length,
+        },
+        payroll: {
+          mode: u.payroll,
+          names: u.payroll === "selected" ? namesFor("payroll", payrollNames) : [],
+          total: payroll.length,
+        },
+      };
+    }
+    return out;
+  },
+);
