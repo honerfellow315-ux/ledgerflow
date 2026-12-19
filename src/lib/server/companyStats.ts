@@ -559,7 +559,8 @@ export async function loadPaymentProjection(
   if (companyId) assertScopeAllows(scope, companyId);
   const today = londonToday();
   const thisMonth = today.slice(0, 7);
-  const pastKeys = lastMonthsAscending(args.months, thisMonth);
+  // At least two months back, so the previous (complete) month is always there.
+  const pastKeys = lastMonthsAscending(Math.max(args.months, 2), thisMonth);
   const futureKeys = lastMonthsAscending(
     PROJECTION_FUTURE_MONTHS + 1,
     addMonths(thisMonth, PROJECTION_FUTURE_MONTHS),

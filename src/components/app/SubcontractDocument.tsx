@@ -21,10 +21,13 @@ import type { Client, Settings, SubcontractEntry } from "@/lib/ledger/types";
 export function SubcontractDocument({
   settings,
   client,
+  allocatedTo,
   entry,
 }: {
   settings: Settings;
   client: Client | undefined;
+  /** Name printed after "Work allocated under:" — defaults to the client's company name. */
+  allocatedTo?: string | undefined;
   entry: SubcontractEntry;
 }) {
   const value = subcontractValue(entry);
@@ -118,8 +121,8 @@ export function SubcontractDocument({
               <section className="id-client">
                 <p className="id-label">Subcontractor</p>
                 <p className="id-client-name">{entry.subcontractorName}</p>
-                {client?.company ? (
-                  <p className="id-lines">Work allocated under: {client.company}</p>
+                {(allocatedTo ?? client?.company) ? (
+                  <p className="id-lines">Work allocated under: {allocatedTo ?? client?.company}</p>
                 ) : null}
               </section>
 

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { HardHat, Pencil, Plus, Printer, Search, Trash2 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useLedger } from "@/lib/ledger/store";
@@ -131,28 +131,54 @@ function SubcontractingPageContent() {
   );
   // Clients visible in the Client filter narrow down as soon as a Company
   // is picked — matches the "Company: ABC Company" → its invoices example.
+  const companyNameById = useMemo(
+    () => new Map(data.companies.map((c) => [c.id, c.name])),
+    [data.companies],
+  );
+  // The billing company an entry sits under: its own company, or its client's company.
+  const entryCompanyId = useCallback(
+    (s: SubcontractEntry): string | null =>
+      s.companyId ?? (s.clientId ? (clientCompanyId.get(s.clientId) ?? null) : null),
+    [clientCompanyId],
+  );
+  // What the Client column shows: the client, or the company for company-level entries.
+  const entryLabel = useCallback(
+    (s: SubcontractEntry): string =>
+      s.clientId
+        ? (clientById.get(s.clientId)?.company ?? "—")
+        : s.companyId
+          ? `${companyNameById.get(s.companyId) ?? "—"} (company)`
+          : "—",
+    [clientById, companyNameById],
+  );
   const clientsForCompany = useMemo(
     () =>
       companyId === "all" ? data.clients : data.clients.filter((c) => c.companyId === companyId),
     [data.clients, companyId],
   );
 
+  // Printing: the letterhead comes from the entry's client's company, or from its own company.
+  const printClient = printEntry?.clientId ? clientById.get(printEntry.clientId) : undefined;
+  const printOwner = printEntry?.companyId ? { companyId: printEntry.companyId } : printClient;
+  const printAllocatedTo = printEntry?.companyId
+    ? companyNameById.get(printEntry.companyId)
+    : undefined;
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return data.subcontracts
       .filter((s) => (clientId === "all" ? true : s.clientId === clientId))
-      .filter((s) => (companyId === "all" ? true : clientCompanyId.get(s.clientId) === companyId))
+      .filter((s) => (companyId === "all" ? true : entryCompanyId(s) === companyId))
       .filter((s) => inDateRange(s, fromDate, toDate))
       .filter((s) => {
         if (!q) return true;
-        const client = clientById.get(s.clientId);
-        return `${s.month} ${client?.company ?? ""} ${s.subcontractorName} ${s.invoiceNumber ?? ""} ${s.reference ?? ""} ${s.notes ?? ""}`
+        return `${s.month} ${entryLabel(s)} ${s.subcontractorName} ${s.invoiceNumber ?? ""} ${s.reference ?? ""} ${s.notes ?? ""}`
           .toLowerCase()
           .includes(q);
       })
       .map((s) => ({
         ...s,
-        clientCompany: clientById.get(s.clientId)?.company ?? "—",
+        clientCompany: entryLabel(s),
         value: subcontractValue(s),
         vat: subcontractVat(s),
         total: subcontractValueIncVat(s),
@@ -160,16 +186,7 @@ function SubcontractingPageContent() {
       .sort(
         (a, b) => b.month.localeCompare(a.month) || a.clientCompany.localeCompare(b.clientCompany),
       );
-  }, [
-    data.subcontracts,
-    clientById,
-    clientCompanyId,
-    query,
-    clientId,
-    companyId,
-    fromDate,
-    toDate,
-  ]);
+  }, [data.subcontracts, entryCompanyId, entryLabel, query, clientId, companyId, fromDate, toDate]);
 
   // "Company: ABC Company → Invoice #101 → Total: 1,500 → Remaining: 400" —
   // shown once a Company or Client filter narrows things down, so it's
@@ -195,24 +212,34 @@ function SubcontractingPageContent() {
     type MonthRow = { remaining: number; proceeded: number };
     const groups = new Map<
       string,
-      { id: string; name: string; clients: Map<string, ClientRow>; months: Map<string, MonthRow> }
+      {
+        id: string;
+        name: string;
+        clients: Map<string, ClientRow>;
+        months: Map<string, MonthRow>;
+        /** Hours proceeded on entries made for the company itself (no client). */
+        direct: number;
+      }
     >();
-    const rowFor = (clientId: string): { r: ClientRow; months: Map<string, MonthRow> } | null => {
-      const client = clientById.get(clientId);
-      if (!client) return null;
-      const gid = client.companyId ?? "none";
+    const groupFor = (companyId: string | null) => {
+      const gid = companyId ?? "none";
       let g = groups.get(gid);
       if (!g) {
         g = {
           id: gid,
-          name:
-            (client.companyId && data.companies.find((c) => c.id === client.companyId)?.name) ||
-            "No company",
+          name: (companyId && data.companies.find((c) => c.id === companyId)?.name) || "No company",
           clients: new Map(),
           months: new Map(),
+          direct: 0,
         };
         groups.set(gid, g);
       }
+      return g;
+    };
+    const rowFor = (clientId: string): { r: ClientRow; months: Map<string, MonthRow> } | null => {
+      const client = clientById.get(clientId);
+      if (!client) return null;
+      const g = groupFor(client.companyId ?? null);
       let r = g.clients.get(clientId);
       if (!r) {
         r = { clientId, name: client.company, remaining: 0, proceeded: 0 };
@@ -239,6 +266,14 @@ function SubcontractingPageContent() {
     }
     for (const sc of data.subcontracts) {
       if (!monthInRange(sc.month, fromDate, toDate)) continue;
+      if (!sc.clientId) {
+        // Entry made for the company itself: counts against the company's total.
+        if (!sc.companyId) continue;
+        const g = groupFor(sc.companyId);
+        g.direct += sc.hoursProceed;
+        monthRow(g.months, sc.month).proceeded += sc.hoursProceed;
+        continue;
+      }
       const hit = rowFor(sc.clientId);
       if (hit) {
         hit.r.proceeded += sc.hoursProceed;
@@ -257,7 +292,8 @@ function SubcontractingPageContent() {
           }))
           .sort((a, b) => a.name.localeCompare(b.name));
         const remaining = round2(clients.reduce((x, c) => x + c.remaining, 0));
-        const proceeded = round2(clients.reduce((x, c) => x + c.proceeded, 0));
+        const direct = round2(g.direct);
+        const proceeded = round2(clients.reduce((x, c) => x + c.proceeded, 0) + direct);
         // Month-wise split of the same numbers, newest month first.
         const months = [...g.months.entries()]
           .map(([month, m]) => ({
@@ -273,12 +309,13 @@ function SubcontractingPageContent() {
           name: g.name,
           clients,
           months,
+          direct,
           remaining,
           proceeded,
           available: round2(remaining - proceeded),
         };
       })
-      .filter((g) => g.clients.length > 0)
+      .filter((g) => g.clients.length > 0 || g.direct !== 0)
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [data.hours, data.subcontracts, data.companies, clientById, fromDate, toDate]);
 
@@ -383,6 +420,17 @@ function SubcontractingPageContent() {
                             </TR>
                           ))
                         : null}
+                      {openCompany === g.id && g.direct !== 0 ? (
+                        <TR className="text-muted-foreground">
+                          <TD className="pl-8">Company entries (no client)</TD>
+                          <TD />
+                          <TD />
+                          <TD mono align="right">
+                            {formatHours(g.direct)}
+                          </TD>
+                          <TD />
+                        </TR>
+                      ) : null}
                     </Fragment>
                   ))}
                   <TR>
@@ -564,7 +612,7 @@ function SubcontractingPageContent() {
                 <THead>
                   <TR>
                     <TH>Month</TH>
-                    <TH>Client</TH>
+                    <TH>Client / Company</TH>
                     <TH>Subcontractor</TH>
                     <TH align="right">Hours Proceed</TH>
                     <TH align="right">Rate</TH>
@@ -690,22 +738,16 @@ function SubcontractingPageContent() {
       {printEntry ? (
         safariPrint ? (
           <SubcontractDocumentSafari
-            settings={businessProfileFor(
-              data.settings,
-              data.companies,
-              data.clients.find((c) => c.id === printEntry.clientId),
-            )}
-            client={data.clients.find((c) => c.id === printEntry.clientId)}
+            settings={businessProfileFor(data.settings, data.companies, printOwner)}
+            client={printClient}
+            allocatedTo={printAllocatedTo}
             entry={printEntry}
           />
         ) : (
           <SubcontractDocument
-            settings={businessProfileFor(
-              data.settings,
-              data.companies,
-              data.clients.find((c) => c.id === printEntry.clientId),
-            )}
-            client={data.clients.find((c) => c.id === printEntry.clientId)}
+            settings={businessProfileFor(data.settings, data.companies, printOwner)}
+            client={printClient}
+            allocatedTo={printAllocatedTo}
             entry={printEntry}
           />
         )

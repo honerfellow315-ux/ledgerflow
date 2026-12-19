@@ -144,7 +144,7 @@ export const listTrash = createServerFn({ method: "GET" }).handler(
         type: "subcontract" as const,
         id: s.id,
         label: `Subcontract — ${s.subcontractorName}`,
-        detail: `${s.month} · ${clientName.get(s.clientId) ?? "Unknown client"}`,
+        detail: `${s.month} · ${s.clientId ? (clientName.get(s.clientId) ?? "Unknown client") : "Company entry"}`,
         deletedAt: s.deletedAt!.toISOString(),
       })),
       ...deletedCreditNotes.map((n) => ({
@@ -346,10 +346,28 @@ export const emptyTrash = createServerFn({ method: "POST" }).handler(async () =>
     .returning({ id: invoices.id });
   removed += invoicesGone.length;
 
-  // 3) companies (clients only lose the link, nothing cascades)
+  // 3) companies (clients only lose the link; company-level subcontract entries cascade, see below)
   const companiesGone = await db
     .delete(companies)
-    .where(isNotNull(companies.deletedAt))
+    .where(
+      and(
+        isNotNull(companies.deletedAt),
+        // Company-level subcontract entries cascade with their company: keep it while any is live.
+        not(
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(subcontractEntries)
+              .where(
+                and(
+                  eq(subcontractEntries.companyId, companies.id),
+                  isNull(subcontractEntries.deletedAt),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
     .returning({ id: companies.id });
   removed += companiesGone.length;
 

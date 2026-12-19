@@ -33,9 +33,13 @@ import {
 } from "@/lib/ledger/calc";
 import type { SubcontractEntry } from "@/lib/ledger/types";
 
+type OwnerKind = "client" | "company";
+
 const blank = {
   month: "",
+  ownerKind: "client" as OwnerKind,
   clientId: "",
+  companyId: "",
   invoiceId: "",
   subcontractorName: "",
   hoursProceed: "",
@@ -77,7 +81,9 @@ export function SubcontractDialog({
     if (entry) {
       setForm({
         month: entry.month,
-        clientId: entry.clientId,
+        ownerKind: entry.companyId ? "company" : "client",
+        clientId: entry.clientId ?? "",
+        companyId: entry.companyId ?? "",
         invoiceId: entry.invoiceId ?? "",
         subcontractorName: entry.subcontractorName,
         hoursProceed: String(entry.hoursProceed),
@@ -129,7 +135,10 @@ export function SubcontractDialog({
   // value (or a smaller one) is never blocked by the entry's own prior
   // contribution. `null` means the invoice doesn't track hours at all
   // (Fixed Amount / Line Items billing), in which case there's no cap.
-  const selectedInvoice = data.invoices.find((inv) => inv.id === form.invoiceId);
+  const selectedInvoice =
+    form.ownerKind === "client"
+      ? data.invoices.find((inv) => inv.id === form.invoiceId)
+      : undefined;
   const invoiceHours = useMemo(() => {
     if (!selectedInvoice) return null;
     if (!invoiceTracksHours(selectedInvoice)) return null;
@@ -143,7 +152,8 @@ export function SubcontractDialog({
   const validate = (): Errors => {
     const next: Errors = {};
     if (!form.month) next.month = "Select a month.";
-    if (!form.clientId) next.clientId = "Select a client.";
+    if (form.ownerKind === "client" && !form.clientId) next.clientId = "Select a client.";
+    if (form.ownerKind === "company" && !form.companyId) next.companyId = "Select a company.";
     if (!form.subcontractorName.trim()) next.subcontractorName = "Subcontractor name is required.";
 
     const hours = Number(form.hoursProceed);
@@ -183,9 +193,12 @@ export function SubcontractDialog({
       return;
     }
 
+    const isCompany = form.ownerKind === "company";
     const payload = {
       month: form.month,
-      clientId: form.clientId,
+      // Exactly one of the two is filled; the server clears the other one when editing.
+      clientId: isCompany ? "" : form.clientId,
+      companyId: isCompany ? form.companyId : "",
       subcontractorName: form.subcontractorName.trim(),
       hoursProceed: Number(form.hoursProceed),
       rate: Number(form.rate),
@@ -197,7 +210,7 @@ export function SubcontractDialog({
       notes: form.notes.trim(),
       vatIncluded: form.vatIncluded,
       vatRate: form.vatIncluded ? Number(form.vatRate) || 0 : 0,
-      ...(form.invoiceId ? { invoiceId: form.invoiceId } : {}),
+      ...(form.invoiceId && !isCompany ? { invoiceId: form.invoiceId } : {}),
     };
 
     setSubmitting(true);
@@ -225,7 +238,8 @@ export function SubcontractDialog({
             {entry ? "Edit Subcontracting Entry" : "Add Subcontracting Entry"}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Hours subcontracted out to a subcontractor, for a given client and month.
+            Hours subcontracted out to a subcontractor, for a client or for one of your companies,
+            and a month.
           </DialogDescription>
         </DialogHeader>
 
@@ -238,76 +252,123 @@ export function SubcontractDialog({
               onChange={(e) => set("month", e.target.value)}
             />
           </Field>
-          <Field label="Client" error={errors.clientId}>
-            <Select
-              value={form.clientId}
-              onValueChange={(v) => {
-                set("clientId", v);
-                const client = data.clients.find((c) => c.id === v);
-                if (client?.rate && !form.rate) set("rate", String(client.rate));
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select client" />
-              </SelectTrigger>
-              <SelectContent>
-                {data.clients.length === 0 ? (
-                  <SelectItem value="none" disabled>
-                    No clients yet
-                  </SelectItem>
-                ) : (
-                  data.clients.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.company}
+          <Field label="Entry for" className="sm:col-span-2">
+            <div className="flex gap-1" role="group" aria-label="Who is this entry for">
+              <Button
+                type="button"
+                size="sm"
+                variant={form.ownerKind === "client" ? "default" : "outline"}
+                aria-pressed={form.ownerKind === "client"}
+                onClick={() => set("ownerKind", "client")}
+              >
+                Client
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={form.ownerKind === "company" ? "default" : "outline"}
+                aria-pressed={form.ownerKind === "company"}
+                onClick={() => set("ownerKind", "company")}
+              >
+                Company
+              </Button>
+            </div>
+          </Field>
+          {form.ownerKind === "client" ? (
+            <Field label="Client" error={errors.clientId}>
+              <Select
+                value={form.clientId}
+                onValueChange={(v) => {
+                  set("clientId", v);
+                  const client = data.clients.find((c) => c.id === v);
+                  if (client?.rate && !form.rate) set("rate", String(client.rate));
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select client" />
+                </SelectTrigger>
+                <SelectContent>
+                  {data.clients.length === 0 ? (
+                    <SelectItem value="none" disabled>
+                      No clients yet
                     </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field
-            label="Related Invoice"
-            htmlFor="sc-invoice"
-            hint={
-              invoiceHours
-                ? `Total Hours: ${formatHours(invoiceHours.total)} · Remaining Hours: ${formatHours(invoiceHours.remaining)}`
-                : selectedInvoice
-                  ? "This invoice doesn't track hours (not billed as Hours × Rate)."
-                  : undefined
-            }
-          >
-            <Select
-              value={form.invoiceId || "none"}
-              onValueChange={(v) => set("invoiceId", v === "none" ? "" : v)}
-            >
-              <SelectTrigger id="sc-invoice">
-                <SelectValue placeholder="None" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {data.invoices
-                  .filter((inv) => inv.clientId === form.clientId)
-                  .map((inv) => {
-                    const remaining = invoiceTracksHours(inv)
-                      ? remainingInvoiceHours(inv, data.subcontracts, entry?.id)
-                      : null;
-                    // An invoice with zero hours left can't take another
-                    // entry (unless we're editing the entry that's already
-                    // linked to it — that one still needs to show up).
-                    const exhausted =
-                      remaining !== null && remaining <= 0.004 && inv.id !== entry?.invoiceId;
-                    return (
-                      <SelectItem key={inv.id} value={inv.id} disabled={exhausted}>
-                        {inv.number} — {inv.description || "—"}
-                        {remaining !== null
-                          ? ` (${formatHours(remaining)}h remaining${exhausted ? ", full" : ""})`
-                          : ""}
+                  ) : (
+                    data.clients.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.company}
                       </SelectItem>
-                    );
-                  })}
-              </SelectContent>
-            </Select>
-          </Field>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : (
+            <Field label="Company" error={errors.companyId}>
+              <Select value={form.companyId} onValueChange={(v) => set("companyId", v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select company" />
+                </SelectTrigger>
+                <SelectContent>
+                  {data.companies.length === 0 ? (
+                    <SelectItem value="none" disabled>
+                      No companies yet
+                    </SelectItem>
+                  ) : (
+                    data.companies.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+          {form.ownerKind === "client" ? (
+            <Field
+              label="Related Invoice"
+              htmlFor="sc-invoice"
+              hint={
+                invoiceHours
+                  ? `Total Hours: ${formatHours(invoiceHours.total)} · Remaining Hours: ${formatHours(invoiceHours.remaining)}`
+                  : selectedInvoice
+                    ? "This invoice doesn't track hours (not billed as Hours × Rate)."
+                    : undefined
+              }
+            >
+              <Select
+                value={form.invoiceId || "none"}
+                onValueChange={(v) => set("invoiceId", v === "none" ? "" : v)}
+              >
+                <SelectTrigger id="sc-invoice">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {data.invoices
+                    .filter((inv) => inv.clientId === form.clientId)
+                    .map((inv) => {
+                      const remaining = invoiceTracksHours(inv)
+                        ? remainingInvoiceHours(inv, data.subcontracts, entry?.id)
+                        : null;
+                      // An invoice with zero hours left can't take another
+                      // entry (unless we're editing the entry that's already
+                      // linked to it — that one still needs to show up).
+                      const exhausted =
+                        remaining !== null && remaining <= 0.004 && inv.id !== entry?.invoiceId;
+                      return (
+                        <SelectItem key={inv.id} value={inv.id} disabled={exhausted}>
+                          {inv.number} — {inv.description || "—"}
+                          {remaining !== null
+                            ? ` (${formatHours(remaining)}h remaining${exhausted ? ", full" : ""})`
+                            : ""}
+                        </SelectItem>
+                      );
+                    })}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : null}
           <Field
             label="Subcontractor Name"
             htmlFor="sc-subname"

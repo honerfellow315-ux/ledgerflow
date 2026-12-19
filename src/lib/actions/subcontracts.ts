@@ -71,7 +71,9 @@ async function assertWithinRemainingHours(
 
 const subcontractInput = z.object({
   month: z.string().min(1),
-  clientId: z.string().min(1),
+  // Exactly one of clientId / companyId is used (checked in `ownerOf`); the other is "" or absent.
+  clientId: z.string().optional(),
+  companyId: z.string().optional(),
   invoiceId: z.string().optional(),
   subcontractorName: z.string().min(1),
   hoursProceed: z.number().default(0),
@@ -85,6 +87,16 @@ const subcontractInput = z.object({
   vatIncluded: z.boolean().default(false),
   vatRate: z.number().default(0),
 });
+
+/** Resolves who an entry belongs to: a client or one of our companies — never both, never neither. */
+function ownerOf(input: { clientId?: string | undefined; companyId?: string | undefined }) {
+  const clientId = input.clientId?.trim() || null;
+  const companyId = input.companyId?.trim() || null;
+  if ((clientId ? 1 : 0) + (companyId ? 1 : 0) !== 1) {
+    throw new Error("Choose either a client or a company for this entry.");
+  }
+  return { clientId, companyId };
+}
 
 export const listSubcontracts = createServerFn({ method: "GET" }).handler(async () => {
   await requirePermission("subcontracting", "view");
@@ -101,12 +113,15 @@ export const addSubcontract = createServerFn({ method: "POST" })
   .validator(subcontractInput)
   .handler(async ({ data }) => {
     const actor = await requirePermission("subcontracting", "create");
-    if (data.invoiceId) {
-      await assertWithinRemainingHours(data.invoiceId, data.hoursProceed);
+    const owner = ownerOf(data);
+    // Company entries are not tied to a client invoice, so there is no invoice-hours cap.
+    const invoiceId = owner.companyId ? null : data.invoiceId || null;
+    if (invoiceId) {
+      await assertWithinRemainingHours(invoiceId, data.hoursProceed);
     }
     const [row] = await db
       .insert(subcontractEntries)
-      .values({ id: uid("sc"), ...data })
+      .values({ id: uid("sc"), ...data, ...owner, invoiceId })
       .returning();
     if (row) {
       await recordActivity({
@@ -125,10 +140,22 @@ export const updateSubcontract = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const actor = await requirePermission("subcontracting", "edit");
 
+    // Changing who the entry belongs to: the form always sends both fields, one of them empty.
+    const ownerTouched = data.patch.clientId !== undefined || data.patch.companyId !== undefined;
+    const owner = ownerTouched ? ownerOf(data.patch) : null;
+    const { clientId: _clientId, companyId: _companyId, ...rest } = data.patch;
+    const patch = {
+      ...rest,
+      ...(owner ? { ...owner, ...(owner.companyId ? { invoiceId: null } : {}) } : {}),
+    };
+
     // hoursProceed and/or invoiceId may not both be present in a partial
     // patch — fall back to the entry's current saved values for whichever
     // side of the check isn't being changed this time.
-    if (data.patch.invoiceId !== undefined || data.patch.hoursProceed !== undefined) {
+    if (
+      !owner?.companyId &&
+      (data.patch.invoiceId !== undefined || data.patch.hoursProceed !== undefined)
+    ) {
       const [current] = await db
         .select({
           invoiceId: subcontractEntries.invoiceId,
@@ -145,7 +172,7 @@ export const updateSubcontract = createServerFn({ method: "POST" })
 
     const [row] = await db
       .update(subcontractEntries)
-      .set(data.patch)
+      .set(patch)
       .where(eq(subcontractEntries.id, data.id))
       .returning();
     if (row) {

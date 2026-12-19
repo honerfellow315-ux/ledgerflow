@@ -181,7 +181,10 @@ export interface HoursEntry {
 export interface SubcontractEntry {
   id: string;
   month: string;
-  clientId: string;
+  /** Set when the entry belongs to a client (then `companyId` is empty). */
+  clientId?: string;
+  /** Set when the entry belongs directly to one of our companies (then `clientId` is empty). */
+  companyId?: string;
   /** The client invoice / work allocation this subcontracted work belongs to. */
   invoiceId?: string;
   /** Who the hours were subcontracted out to. */

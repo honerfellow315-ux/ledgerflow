@@ -360,9 +360,10 @@ export const hoursEntries = pgTable("hours_entries", {
 export const subcontractEntries = pgTable("subcontract_entries", {
   id: text("id").primaryKey(),
   month: text("month").notNull(),
-  clientId: text("client_id")
-    .notNull()
-    .references(() => clients.id, { onDelete: "cascade" }),
+  // An entry belongs to a client OR directly to one of our billing companies: exactly one of
+  // clientId / companyId is set. Company entries have no related invoice.
+  clientId: text("client_id").references(() => clients.id, { onDelete: "cascade" }),
+  companyId: text("company_id").references(() => companies.id, { onDelete: "cascade" }),
   // The client invoice / work allocation this subcontracted work belongs to.
   invoiceId: text("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
   // Who the hours were subcontracted out to — separate from the client the

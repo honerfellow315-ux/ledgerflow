@@ -566,7 +566,7 @@ export function creditNoteTotal(note: CreditNote): number {
 export function businessProfileFor(
   settings: Settings,
   companies: Company[],
-  client: Client | undefined,
+  client: Pick<Client, "companyId"> | undefined,
 ): Settings {
   const company = client?.companyId ? companies.find((c) => c.id === client.companyId) : undefined;
   if (!company) return settings;
