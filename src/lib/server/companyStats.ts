@@ -27,9 +27,16 @@ import {
 } from "../ledger/calc";
 import type { Client, CreditNote, Invoice, Payment } from "../ledger/types";
 import {
+  PROJECTION_FUTURE_MONTHS,
+  addMonths,
   emptyBillingTotals,
   emptyPayrollTotals,
   lastMonthsAscending,
+  type PaymentProjectionResult,
+  type ProjectionInvoice,
+  type ProjectionMatrixRow,
+  type ProjectionMonth,
+  type ProjectionPayment,
   type BillingClientRow,
   type BillingMonth,
   type BillingTotals,
@@ -521,4 +528,265 @@ export async function loadPayrollStats(args: PayrollArgs): Promise<CompanyStatsR
     .filter((c) => c.staffCount > 0 || c.hours !== 0 || c.amount !== 0)
     .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
   return result(companies);
+}
+
+/* ------------------------------------------------------------------ payment projection */
+
+interface ProjectionArgs {
+  scope: CompanyScope;
+  companyId: string | null;
+  clientId: string | null;
+  /** How many months back (including the current one) the screen shows. */
+  months: number;
+}
+
+/**
+ * Payment Projection: money that arrived per month (by payment date), what is still to arrive
+ * per future month (unpaid invoices by due date), and the overdue invoices to chase.
+ *
+ *  - earned    = invoices billed in the service month (ex VAT) less credit notes dated that month;
+ *  - received  = payments dated in that month, whichever invoice month they belong to;
+ *  - expected  = unpaid, not-yet-late invoices, placed in the month of their due date;
+ *  - overdue   = unpaid invoices past their due date (same maths as Statements / Follow-ups).
+ */
+export async function loadPaymentProjection(
+  args: ProjectionArgs,
+): Promise<PaymentProjectionResult> {
+  const { scope, companyId, clientId } = args;
+  if (companyId) assertScopeAllows(scope, companyId);
+  const today = londonToday();
+  const thisMonth = today.slice(0, 7);
+  const pastKeys = lastMonthsAscending(args.months, thisMonth);
+  const futureKeys = lastMonthsAscending(
+    PROJECTION_FUTURE_MONTHS + 1,
+    addMonths(thisMonth, PROJECTION_FUTURE_MONTHS),
+  ).slice(1);
+  const allKeys = [...pastKeys, ...futureKeys];
+  const firstKey = pastKeys[0]!;
+  const lastKey = allKeys[allKeys.length - 1]!;
+
+  const monthAcc = new Map<string, ProjectionMonth>(
+    allKeys.map((m) => [
+      m,
+      {
+        month: m,
+        phase: m < thisMonth ? "past" : m === thisMonth ? "current" : "future",
+        earned: 0,
+        received: 0,
+        expected: 0,
+      },
+    ]),
+  );
+  const matrixAcc = new Map<string, ProjectionMatrixRow>(
+    pastKeys.map((m) => [m, { month: m, invoiced: 0, paid: {}, earlier: 0, unpaid: 0 }]),
+  );
+  const overdue: ProjectionInvoice[] = [];
+  const upcoming: ProjectionInvoice[] = [];
+  const paymentList: ProjectionPayment[] = [];
+  let laterExpected = 0;
+
+  const finish = (): PaymentProjectionResult => {
+    const r = (n: number) => round2(n);
+    return {
+      asOf: today,
+      companyId,
+      clientId,
+      months: allKeys.map((m) => {
+        const x = monthAcc.get(m)!;
+        return { ...x, earned: r(x.earned), received: r(x.received), expected: r(x.expected) };
+      }),
+      matrixColumns: pastKeys,
+      matrix: pastKeys.map((m) => {
+        const x = matrixAcc.get(m)!;
+        const paid: Record<string, number> = {};
+        for (const [k, v] of Object.entries(x.paid)) paid[k] = r(v);
+        return { ...x, invoiced: r(x.invoiced), paid, earlier: r(x.earlier), unpaid: r(x.unpaid) };
+      }),
+      overdue: overdue.sort(
+        (a, b) => a.dueDate.localeCompare(b.dueDate) || a.number.localeCompare(b.number),
+      ),
+      upcoming: upcoming.sort(
+        (a, b) => a.dueDate.localeCompare(b.dueDate) || a.number.localeCompare(b.number),
+      ),
+      overdueTotal: r(overdue.reduce((sum, i) => sum + i.owed, 0)),
+      laterExpected: r(laterExpected),
+      payments: paymentList,
+    };
+  };
+
+  if (noAccess(scope)) return finish();
+
+  // A chosen client must exist, be inside the scope and belong to the chosen company.
+  if (clientId) {
+    const [row] = await db
+      .select({ id: clients.id, companyId: clients.companyId })
+      .from(clients)
+      .where(and(eq(clients.id, clientId), isNull(clients.deletedAt)));
+    if (!row) throw new Response("Unknown client", { status: 400 });
+    assertScopeAllows(scope, row.companyId);
+    if (companyId && row.companyId !== companyId)
+      throw new Response("That client does not belong to the chosen company", { status: 400 });
+  }
+
+  const clientWhere: SQL = and(
+    sql`c.deleted_at IS NULL`,
+    scopeSql(scope, sql`c.company_id`),
+    companyId ? sql`c.company_id = ${companyId}` : undefined,
+    clientId ? sql`c.id = ${clientId}` : undefined,
+  )!;
+  const deducting = sql.join(
+    (DEDUCTING_CREDIT_STATUSES as readonly string[]).map((s) => sql`${s}`),
+    sql`, `,
+  );
+  const SM = sql`CASE WHEN i.month ~ '^[0-9]{4}-[0-9]{2}$' THEN i.month ELSE left(i.invoice_date, 7) END`;
+
+  // Same "may still owe something" shortcut as loadBillingStats.
+  const candidates = sql`
+    SELECT DISTINCT i.client_id
+    FROM invoices i
+    JOIN clients c ON c.id = i.client_id
+    LEFT JOIN (SELECT invoice_id, sum(amount) AS paid FROM payments
+               WHERE deleted_at IS NULL
+                 AND client_id IN (SELECT c.id FROM clients c WHERE ${clientWhere})
+               GROUP BY invoice_id) p ON p.invoice_id = i.id
+    WHERE i.deleted_at IS NULL AND ${clientWhere}
+      AND (i.amount_ex_vat < 0
+           OR COALESCE(p.paid, 0)
+              < i.amount_ex_vat * (1 + CASE WHEN i.vat_included THEN i.vat_rate / 100 ELSE 0 END) - 0.004)`;
+
+  const [invRes, cnRes, payMonthRes, payListRes, invRows, payRows, cnRows, clientRows] =
+    await Promise.all([
+      db.execute(sql`
+        SELECT ${SM} AS sm, COALESCE(sum(i.amount_ex_vat), 0)::float8 AS billed
+        FROM invoices i JOIN clients c ON c.id = i.client_id
+        WHERE i.deleted_at IS NULL AND ${clientWhere}
+        GROUP BY sm`),
+      db.execute(sql`
+        SELECT left(cn.date, 7) AS m, COALESCE(sum(cn.amount_ex_vat), 0)::float8 AS total
+        FROM credit_notes cn JOIN clients c ON c.id = cn.client_id
+        WHERE cn.deleted_at IS NULL AND cn.status::text IN (${deducting}) AND ${clientWhere}
+        GROUP BY m`),
+      // Money by (invoice service month, payment month).
+      db.execute(sql`
+        SELECT ${SM} AS sm, left(p.date, 7) AS pm, COALESCE(sum(p.amount), 0)::float8 AS paid
+        FROM payments p
+        JOIN invoices i ON i.id = p.invoice_id
+        JOIN clients c ON c.id = i.client_id
+        WHERE p.deleted_at IS NULL AND i.deleted_at IS NULL AND ${clientWhere}
+        GROUP BY sm, pm`),
+      // The payments themselves, for the month detail.
+      db.execute(sql`
+        SELECT p.id, p.date, p.amount::float8 AS amount, i.number, c.name AS client_name
+        FROM payments p
+        JOIN invoices i ON i.id = p.invoice_id
+        JOIN clients c ON c.id = i.client_id
+        WHERE p.deleted_at IS NULL AND i.deleted_at IS NULL AND ${clientWhere}
+          AND left(p.date, 7) >= ${firstKey}
+        ORDER BY p.date DESC, p.id`),
+      db
+        .select()
+        .from(invoices)
+        .where(and(isNull(invoices.deletedAt), sql`${invoices.clientId} IN (${candidates})`)),
+      db
+        .select()
+        .from(payments)
+        .where(and(isNull(payments.deletedAt), sql`${payments.clientId} IN (${candidates})`)),
+      db
+        .select()
+        .from(creditNotes)
+        .where(and(isNull(creditNotes.deletedAt), sql`${creditNotes.clientId} IN (${candidates})`)),
+      db
+        .select()
+        .from(clients)
+        .where(and(isNull(clients.deletedAt), sql`${clients.id} IN (${candidates})`)),
+    ]);
+
+  for (const r of rowsOf(invRes)) {
+    const sm = String(r["sm"]);
+    const billed = num(r["billed"]);
+    const m = monthAcc.get(sm);
+    if (m) m.earned += billed;
+    const row = matrixAcc.get(sm);
+    if (row) row.invoiced += billed;
+  }
+  for (const r of rowsOf(cnRes)) {
+    const m = monthAcc.get(String(r["m"]));
+    if (m) m.earned -= num(r["total"]);
+  }
+  for (const r of rowsOf(payMonthRes)) {
+    // A payment dated after today still counts in the current month.
+    const raw = String(r["pm"]);
+    const pm = raw > thisMonth ? thisMonth : raw;
+    const paid = num(r["paid"]);
+    const m = monthAcc.get(pm);
+    if (m) m.received += paid;
+    const row = matrixAcc.get(String(r["sm"]));
+    if (!row) continue;
+    if (pm < firstKey) row.earlier += paid;
+    else row.paid[pm] = (row.paid[pm] ?? 0) + paid;
+  }
+  for (const r of rowsOf(payListRes)) {
+    paymentList.push({
+      id: String(r["id"]),
+      date: String(r["date"]),
+      amount: round2(num(r["amount"])),
+      invoiceNumber: String(r["number"] ?? ""),
+      clientName: String(r["client_name"] ?? ""),
+    });
+  }
+
+  const invs = stripNullsAll(invRows) as unknown as Invoice[];
+  const pays = stripNullsAll(payRows) as unknown as Payment[];
+  const cns = stripNullsAll(cnRows) as unknown as CreditNote[];
+  const cls = stripNullsAll(clientRows) as unknown as Client[];
+  const group = <T extends { clientId: string }>(rows: T[]) => {
+    const out = new Map<string, T[]>();
+    for (const r of rows) {
+      const list = out.get(r.clientId);
+      if (list) list.push(r);
+      else out.set(r.clientId, [r]);
+    }
+    return out;
+  };
+  const invsBy = group(invs);
+  const paysBy = group(pays);
+  const cnsBy = group(cns);
+  for (const c of cls) {
+    const views = buildInvoiceViews(
+      invsBy.get(c.id) ?? [],
+      paysBy.get(c.id) ?? [],
+      [c],
+      cnsBy.get(c.id) ?? [],
+    );
+    const { views: withCredit } = applyClientCredit(views);
+    for (const v of withCredit) {
+      const owed = v.effectiveOutstanding;
+      if (owed <= 0.004) continue;
+      const sm = serviceMonth(v);
+      const row = matrixAcc.get(sm);
+      if (row) row.unpaid += owed;
+      const item: ProjectionInvoice = {
+        invoiceId: v.id,
+        number: v.number,
+        clientId: c.id,
+        clientName: c.name,
+        month: sm,
+        invoiceDate: v.invoiceDate,
+        dueDate: v.dueDate,
+        daysLate: v.ageing,
+        owed: round2(owed),
+      };
+      if (v.ageing > 0) {
+        overdue.push(item);
+        continue;
+      }
+      upcoming.push(item);
+      const dueMonth = v.dueDate.slice(0, 7);
+      const m = monthAcc.get(dueMonth);
+      if (m) m.expected += owed;
+      else if (dueMonth > lastKey) laterExpected += owed;
+    }
+  }
+
+  return finish();
 }

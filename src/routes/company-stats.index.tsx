@@ -10,6 +10,7 @@ import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { StatsFilters } from "@/components/app/companyStats/StatsFilters";
 import { BillingStatsView } from "@/components/app/companyStats/BillingStatsView";
 import { PayrollStatsView } from "@/components/app/companyStats/PayrollStatsView";
+import { ProjectionView } from "@/components/app/companyStats/ProjectionView";
 import { getCompanyStats, getStatsOptions } from "@/lib/actions/companyStats";
 import type { StatsKind } from "@/lib/companyStats/data";
 import { DEFAULT_PERIOD } from "@/lib/companyStats/format";
@@ -58,7 +59,7 @@ function StatsSkeleton() {
 
 function CompanyStatsContent() {
   // Choices live in component state only (no browser storage). Each tab keeps its own company.
-  const [tab, setTab] = useState<StatsKind>("billing");
+  const [tab, setTab] = useState<StatsKind | "projection">("billing");
   const [billingCompany, setBillingCompany] = useState<string | null>(null);
   const [billingClient, setBillingClient] = useState<string | null>(null);
   const [payrollCompany, setPayrollCompany] = useState<string | null>(null);
@@ -72,13 +73,16 @@ function CompanyStatsContent() {
   const options = optionsQ.data;
 
   // Only offer (and use) a tab the user may see.
+  // The projection tab is a billing view: it uses the billing company / client filters.
+  const wantedKind: StatsKind = tab === "projection" ? "billing" : tab;
   const kind: StatsKind = !options
-    ? tab
-    : tab === "billing" && !options.canSeeBilling && options.canSeePayroll
+    ? wantedKind
+    : wantedKind === "billing" && !options.canSeeBilling && options.canSeePayroll
       ? "payroll"
-      : tab === "payroll" && !options.canSeePayroll && options.canSeeBilling
+      : wantedKind === "payroll" && !options.canSeePayroll && options.canSeeBilling
         ? "billing"
-        : tab;
+        : wantedKind;
+  const projectionOn = tab === "projection" && kind === "billing";
   const kindAllowed = options
     ? kind === "billing"
       ? options.canSeeBilling
@@ -91,7 +95,7 @@ function CompanyStatsContent() {
   const statsQ = useQuery({
     queryKey: ["companyStats", "stats", kind, companyId, clientId, months],
     queryFn: () => unwrap(getCompanyStats({ data: { kind, companyId, clientId, months } })),
-    enabled: kindAllowed,
+    enabled: kindAllowed && !projectionOn,
     placeholderData: keepPreviousData,
   });
 
@@ -215,7 +219,12 @@ function CompanyStatsContent() {
 
   return (
     <div className="space-y-5">
-      <Tabs value={kind} onValueChange={(v) => setTab(v === "payroll" ? "payroll" : "billing")}>
+      <Tabs
+        value={projectionOn ? "projection" : kind}
+        onValueChange={(v) =>
+          setTab(v === "payroll" ? "payroll" : v === "projection" ? "projection" : "billing")
+        }
+      >
         <Panel>
           <PanelHeader
             title="Company Stats"
@@ -225,6 +234,9 @@ function CompanyStatsContent() {
             <TabsList className="w-full">
               {options.canSeeBilling ? (
                 <TabsTrigger value="billing">Billing companies</TabsTrigger>
+              ) : null}
+              {options.canSeeBilling ? (
+                <TabsTrigger value="projection">Payment projection</TabsTrigger>
               ) : null}
               {options.canSeePayroll ? (
                 <TabsTrigger value="payroll">Payroll companies</TabsTrigger>
@@ -249,6 +261,18 @@ function CompanyStatsContent() {
             <div aria-busy={fetching} className={cn(fetching && "opacity-60 transition-opacity")}>
               {body}
             </div>
+          </TabsContent>
+        ) : null}
+        {options.canSeeBilling ? (
+          <TabsContent value="projection" className="mt-5">
+            {projectionOn ? (
+              <ProjectionView
+                companyId={companyId}
+                clientId={clientId}
+                months={months}
+                companyName={companyName}
+              />
+            ) : null}
           </TabsContent>
         ) : null}
         {options.canSeePayroll ? (

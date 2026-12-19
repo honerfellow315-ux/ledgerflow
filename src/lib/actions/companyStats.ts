@@ -6,6 +6,7 @@ import { assertScopeAllows, getBillingScope, getPayrollScope } from "../server/c
 import {
   loadBillingOptions,
   loadBillingStats,
+  loadPaymentProjection,
   loadPayrollOptions,
   loadPayrollStats,
 } from "../server/companyStats";
@@ -13,6 +14,7 @@ import {
   DEFAULT_STATS_MONTHS,
   MAX_STATS_MONTHS,
   type CompanyStatsResult,
+  type PaymentProjectionResult,
   type StatsOptions,
 } from "../companyStats/data";
 
@@ -74,4 +76,29 @@ export const getCompanyStats = createServerFn({ method: "GET" })
     const scope = await getPayrollScope();
     if (data.companyId) assertScopeAllows(scope, data.companyId);
     return loadPayrollStats({ scope, companyId: data.companyId, months: data.months });
+  });
+
+/**
+ * Payment Projection (billing only): money received per month, what is still expected in the
+ * coming months (by invoice due date) and the overdue invoices. Nothing is written.
+ */
+export const getPaymentProjection = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      companyId: z.string().min(1).nullable().default(null),
+      clientId: z.string().min(1).nullable().default(null),
+      months: z.number().int().min(1).max(MAX_STATS_MONTHS).default(DEFAULT_STATS_MONTHS),
+    }),
+  )
+  .handler(async ({ data }): Promise<PaymentProjectionResult> => {
+    await requirePermission("reports", "view");
+    await requirePermission("invoices", "view");
+    const scope = await getBillingScope();
+    if (data.companyId) assertScopeAllows(scope, data.companyId);
+    return loadPaymentProjection({
+      scope,
+      companyId: data.companyId,
+      clientId: data.clientId,
+      months: data.months,
+    });
   });

@@ -130,3 +130,65 @@ export function lastMonthsAscending(n: number, todayYm: string): string[] {
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ payment projection */
+
+/** How many months after the current one the projection looks ahead. */
+export const PROJECTION_FUTURE_MONTHS = 6;
+
+/** `ym` (yyyy-mm) moved by `n` months (n may be negative). */
+export function addMonths(ym: string, n: number): string {
+  const y = Number(ym.slice(0, 4));
+  const m = Number(ym.slice(5, 7)) - 1;
+  return new Date(Date.UTC(y, m + n, 1)).toISOString().slice(0, 7);
+}
+
+export interface ProjectionMonth {
+  month: string; // yyyy-mm
+  phase: "past" | "current" | "future";
+  earned: number; // work billed in this service month (ex VAT, less credit notes). 0 for future months
+  received: number; // money that actually arrived in this month (by payment date)
+  expected: number; // unpaid invoices that fall due in this month and are not late yet
+}
+
+export interface ProjectionMatrixRow {
+  month: string; // invoice (service) month
+  invoiced: number; // invoice amounts ex VAT
+  paid: Record<string, number>; // payment month (yyyy-mm) -> money received for this invoice month
+  earlier: number; // paid before the first month shown
+  unpaid: number; // still owed today (overdue or not yet due)
+}
+
+export interface ProjectionInvoice {
+  invoiceId: string;
+  number: string;
+  clientId: string;
+  clientName: string;
+  month: string; // service month
+  invoiceDate: string;
+  dueDate: string;
+  daysLate: number; // 0 when not late yet
+  owed: number; // still to receive, after credit
+}
+
+export interface ProjectionPayment {
+  id: string;
+  date: string; // yyyy-mm-dd
+  amount: number;
+  invoiceNumber: string;
+  clientName: string;
+}
+
+export interface PaymentProjectionResult {
+  asOf: string;
+  companyId: string | null;
+  clientId: string | null;
+  months: ProjectionMonth[]; // oldest -> newest, past months, the current month, then future months
+  matrixColumns: string[]; // payment months shown in the matrix
+  matrix: ProjectionMatrixRow[]; // oldest -> newest
+  overdue: ProjectionInvoice[]; // past due date, oldest due date first
+  upcoming: ProjectionInvoice[]; // not due yet, earliest due date first
+  overdueTotal: number;
+  laterExpected: number; // not due yet and due after the last month shown
+  payments: ProjectionPayment[]; // payments dated inside the shown period, newest first
+}
