@@ -442,8 +442,9 @@ function DashboardContent() {
             <span className="text-[12.5px] text-muted-foreground">
               {periodOn ? `Showing invoices dated ${periodLabel}` : "Showing all time"}
             </span>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="ml-auto flex flex-nowrap items-center gap-2">
               <MonthFilter
+                className="shrink-0"
                 from={fromDate}
                 to={toDate}
                 onChange={(a, b) => {
@@ -455,7 +456,7 @@ function DashboardContent() {
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="h-8 w-40 text-[13px]"
+                className="h-8 w-36 shrink-0 text-[13px]"
                 aria-label="Date from"
                 title="Date from"
               />
@@ -463,7 +464,7 @@ function DashboardContent() {
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="h-8 w-40 text-[13px]"
+                className="h-8 w-36 shrink-0 text-[13px]"
                 aria-label="Date to"
                 title="Date to"
               />
@@ -471,6 +472,7 @@ function DashboardContent() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="shrink-0"
                   onClick={() => {
                     setFromDate("");
                     setToDate("");
