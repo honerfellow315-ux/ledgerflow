@@ -19,6 +19,7 @@ import { stripNullsAll } from "./normalize";
 import { londonToday } from "./followUps";
 import { serviceMonth } from "./ownerOverview";
 import { assertScopeAllows, scopeSql, type CompanyScope } from "./companyScope";
+import { EXPENSES_EFFECT } from "../payroll/calc";
 import {
   DEDUCTING_CREDIT_STATUSES,
   applyClientCredit,
@@ -33,6 +34,8 @@ import {
   emptyPayrollTotals,
   lastMonthsAscending,
   type PaymentProjectionResult,
+  type SalaryMonth,
+  type SalaryProjectionResult,
   type ProjectionInvoice,
   type ProjectionMatrixRow,
   type ProjectionMonth,
@@ -789,4 +792,101 @@ export async function loadPaymentProjection(
   }
 
   return finish();
+}
+
+/* ------------------------------------------------------------------ salary cover */
+
+/**
+ * Salary sheet totals per month, for the Payment Projection's "Salary cover" panel.
+ * Same rules as the Salary Sheet screen (computeEntry):
+ *   Total Amount = RSS + ESS + other shift companies + carry forward + expenses effect
+ *   Payroll      = sum of the payroll company amounts - tax deduction
+ *   Balance      = Total Amount - Payroll - cash payments - deduction
+ * The totals are worked out in SQL per staff line (so the sign of each balance is kept), then
+ * added per month. Nothing is written. Salary is not split by billing company, so the caller
+ * only asks for it when no company / client filter is chosen.
+ */
+export async function loadSalaryProjection(months: number): Promise<SalaryProjectionResult> {
+  const today = londonToday();
+  const thisMonth = today.slice(0, 7);
+  const pastKeys = lastMonthsAscending(months, thisMonth);
+  // The month before the first one shown is needed too: its salary is paid in the first month.
+  const firstKey = addMonths(pastKeys[0]!, -1);
+  const keys = lastMonthsAscending(months + 1, thisMonth);
+
+  const sign = sql.raw(EXPENSES_EFFECT === "add" ? "1" : EXPENSES_EFFECT === "subtract" ? "-1" : "0");
+  const NUM = (expr: SQL) => sql`CASE WHEN ${expr} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (${expr})::numeric ELSE 0 END`;
+
+  const [sheetRes, outRes] = await Promise.all([
+    db.execute(sql`
+      WITH ent AS (
+        SELECT sp.month AS month,
+          e.rss_amount + e.ess_amount + e.carry_forward
+            + COALESCE((SELECT sum(${NUM(sql`x.v ->> 'amount'`)}) FROM jsonb_each(e.extra) AS x(k, v)), 0)
+            + ${sign} * COALESCE((SELECT sum(${NUM(sql`y.v ->> 'amount'`)})
+                                  FROM jsonb_array_elements(e.expenses) AS y(v)), 0) AS total_amount,
+          COALESCE((SELECT sum(${NUM(sql`z.v`)}) FROM jsonb_each_text(e.payroll) AS z(k, v)), 0)
+            - e.tax_deduction AS payroll_total,
+          COALESCE((SELECT sum(pay.amount) FROM salary_payments pay WHERE pay.entry_id = e.id), 0) AS cash,
+          e.deduction AS deduction
+        FROM salary_periods sp
+        JOIN salary_entries e ON e.period_id = sp.id
+        WHERE sp.month >= ${firstKey} AND sp.month <= ${thisMonth}
+      ), bal AS (
+        SELECT month, total_amount, payroll_total, cash, deduction,
+               round(total_amount - payroll_total - cash - deduction, 2) AS outstanding
+        FROM ent
+      )
+      SELECT month,
+             count(*)::int AS lines,
+             COALESCE(sum(total_amount), 0)::float8 AS total,
+             COALESCE(sum(payroll_total), 0)::float8 AS payroll,
+             COALESCE(sum(cash), 0)::float8 AS cash_paid,
+             COALESCE(sum(deduction), 0)::float8 AS deductions,
+             COALESCE(sum(outstanding) FILTER (WHERE outstanding > 0), 0)::float8 AS to_pay,
+             COALESCE(-sum(outstanding) FILTER (WHERE outstanding < 0), 0)::float8 AS overpaid
+      FROM bal GROUP BY month`),
+    db.execute(sql`
+      SELECT left(date, 7) AS m, COALESCE(sum(amount), 0)::float8 AS paid
+      FROM salary_payments
+      WHERE left(date, 7) >= ${firstKey}
+      GROUP BY m`),
+  ]);
+
+  const acc = new Map<string, SalaryMonth>(
+    keys.map((m) => [
+      m,
+      {
+        month: m,
+        hasSheet: false,
+        lines: 0,
+        total: 0,
+        payroll: 0,
+        cashPaid: 0,
+        deductions: 0,
+        toPay: 0,
+        overpaid: 0,
+        paidOut: 0,
+      },
+    ]),
+  );
+  for (const r of rowsOf(sheetRes)) {
+    const m = acc.get(String(r["month"]));
+    if (!m) continue;
+    m.hasSheet = true;
+    m.lines = num(r["lines"]);
+    m.total = round2(num(r["total"]));
+    m.payroll = round2(num(r["payroll"]));
+    m.cashPaid = round2(num(r["cash_paid"]));
+    m.deductions = round2(num(r["deductions"]));
+    m.toPay = round2(num(r["to_pay"]));
+    m.overpaid = round2(num(r["overpaid"]));
+  }
+  for (const r of rowsOf(outRes)) {
+    // A payment dated after today still counts in the current month, like Received.
+    const raw = String(r["m"]);
+    const m = acc.get(raw > thisMonth ? thisMonth : raw);
+    if (m) m.paidOut = round2(m.paidOut + num(r["paid"]));
+  }
+  return { asOf: today, months: keys.map((k) => acc.get(k)!) };
 }

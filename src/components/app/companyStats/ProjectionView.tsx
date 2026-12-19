@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPaymentProjection } from "@/lib/actions/companyStats";
+import { SalaryCover } from "./SalaryCover";
 import type {
   PaymentProjectionResult,
   ProjectionInvoice,
@@ -68,7 +69,7 @@ export function ProjectionView({ companyId, clientId, months, companyName }: Pro
   }
   return (
     <div aria-busy={q.isFetching} className={cn(q.isFetching && "opacity-60 transition-opacity")}>
-      <ProjectionBody data={q.data} companyName={companyName} />
+      <ProjectionBody data={q.data} companyName={companyName} months={months} />
     </div>
   );
 }
@@ -76,9 +77,11 @@ export function ProjectionView({ companyId, clientId, months, companyName }: Pro
 function ProjectionBody({
   data,
   companyName,
+  months,
 }: {
   data: PaymentProjectionResult;
   companyName: string | null;
+  months: number;
 }) {
   const thisMonth = data.asOf.slice(0, 7);
   const [selected, setSelected] = useState<string>(thisMonth);
@@ -287,6 +290,8 @@ function ProjectionBody({
           </TableWrap>
         )}
       </Panel>
+
+      <SalaryCover data={data} months={months} />
 
       <Panel>
         <PanelHeader

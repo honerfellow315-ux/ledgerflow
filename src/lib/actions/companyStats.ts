@@ -7,6 +7,7 @@ import {
   loadBillingOptions,
   loadBillingStats,
   loadPaymentProjection,
+  loadSalaryProjection,
   loadPayrollOptions,
   loadPayrollStats,
 } from "../server/companyStats";
@@ -15,6 +16,7 @@ import {
   MAX_STATS_MONTHS,
   type CompanyStatsResult,
   type PaymentProjectionResult,
+  type SalaryProjectionResult,
   type StatsOptions,
 } from "../companyStats/data";
 
@@ -101,4 +103,21 @@ export const getPaymentProjection = createServerFn({ method: "GET" })
       clientId: data.clientId,
       months: data.months,
     });
+  });
+
+/**
+ * Salary cover for the Payment Projection: the salary sheet totals per month (total, payroll,
+ * cash paid, still to pay). Needs the Salary permission and is business-wide, so the screen only
+ * asks for it when no company / client filter is chosen. Nothing is written.
+ */
+export const getSalaryProjection = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      months: z.number().int().min(1).max(MAX_STATS_MONTHS).default(DEFAULT_STATS_MONTHS),
+    }),
+  )
+  .handler(async ({ data }): Promise<SalaryProjectionResult> => {
+    await requirePermission("reports", "view");
+    await requirePermission("salary", "view");
+    return loadSalaryProjection(data.months);
   });

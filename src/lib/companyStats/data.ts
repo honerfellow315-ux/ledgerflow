@@ -192,3 +192,28 @@ export interface PaymentProjectionResult {
   laterExpected: number; // not due yet and due after the last month shown
   payments: ProjectionPayment[]; // payments dated inside the shown period, newest first
 }
+
+/* ------------------------------------------------------------------ salary cover */
+
+/**
+ * One salary-sheet month, added up over every staff line (same maths as `computeEntry` in
+ * src/lib/payroll/calc.ts). The salary of a month is normally paid out of the money that arrives
+ * in the NEXT month, so the screen sets "salary of November" next to "money in December".
+ */
+export interface SalaryMonth {
+  month: string; // yyyy-mm = salary sheet month (the month the work was done)
+  hasSheet: boolean; // false = no salary sheet for this month yet
+  lines: number; // staff lines on the sheet
+  total: number; // Total Amount of the sheet (shifts + carry forward + expenses effect)
+  payroll: number; // part paid through payroll (after tax deduction)
+  cashPaid: number; // part paid by cash / bank transfer so far (P1, P2, ...)
+  deductions: number; // deductions taken off
+  toPay: number; // still to pay: sum of the positive balances
+  overpaid: number; // paid too much: sum of the negative balances (shown as a positive number)
+  paidOut: number; // salary cash that LEFT in this calendar month, whichever sheet month it was for
+}
+
+export interface SalaryProjectionResult {
+  asOf: string;
+  months: SalaryMonth[]; // oldest -> newest, one month before the first projection month up to the current month
+}
