@@ -25,9 +25,17 @@ interface Props {
   companyName: string | null;
   clientId: string | null;
   onPickClient: (clientId: string | null) => void;
+  /** Text for a chosen Year / Month ("April 2026", "the year 2026"), or null for the Period select. */
+  periodText?: string | null;
 }
 
-export function BillingStatsView({ data, companyName, clientId, onPickClient }: Props) {
+export function BillingStatsView({
+  data,
+  companyName,
+  clientId,
+  onPickClient,
+  periodText = null,
+}: Props) {
   const { months, allTime, clients } = data;
   const period = useMemo(() => sumBilling(months), [months]);
 
@@ -53,7 +61,7 @@ export function BillingStatsView({ data, companyName, clientId, onPickClient }: 
     );
   }
 
-  const label = months.length === 1 ? "this month" : `last ${months.length} months`;
+  const label = periodText ?? (months.length === 1 ? "this month" : `last ${months.length} months`);
   const maxBilled = Math.max(0, ...clients.map((c) => c.billed));
   const pickedClient = clientId ? clients.find((c) => c.clientId === clientId) : undefined;
   const scopeName = pickedClient
@@ -71,7 +79,7 @@ export function BillingStatsView({ data, companyName, clientId, onPickClient }: 
           sublabel={`All time ${formatMoney(allTime.billed)}`}
           icon={ReceiptText}
           tone="default"
-          title={`Invoiced in the ${label}`}
+          title={`Invoiced in ${periodText ? "" : "the "}${label}`}
         />
         <SummaryCard
           label="Received"
@@ -79,7 +87,7 @@ export function BillingStatsView({ data, companyName, clientId, onPickClient }: 
           sublabel={`All time ${formatMoney(allTime.received)}`}
           icon={Wallet}
           tone="success"
-          title={`Payments received in the ${label}`}
+          title={`Payments received in ${periodText ? "" : "the "}${label}`}
         />
         <SummaryCard
           label="Outstanding"

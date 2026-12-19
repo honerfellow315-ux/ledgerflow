@@ -32,6 +32,7 @@ import { Route as ReportsIndexRouteImport } from './routes/reports.index'
 import { Route as SalaryIndexRouteImport } from './routes/salary.index'
 import { Route as SettingsIndexRouteImport } from './routes/settings.index'
 import { Route as SiteSheetIndexRouteImport } from './routes/site-sheet.index'
+import { Route as HolidaySheetIndexRouteImport } from './routes/holiday-sheet.index'
 import { Route as StaffIndexRouteImport } from './routes/staff.index'
 import { Route as StatementsIndexRouteImport } from './routes/statements.index'
 import { Route as SubcontractingIndexRouteImport } from './routes/subcontracting.index'
@@ -154,6 +155,11 @@ const SiteSheetIndexRoute = SiteSheetIndexRouteImport.update({
   path: '/site-sheet/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HolidaySheetIndexRoute = HolidaySheetIndexRouteImport.update({
+  id: '/holiday-sheet/',
+  path: '/holiday-sheet/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StaffIndexRoute = StaffIndexRouteImport.update({
   id: '/staff/',
   path: '/staff/',
@@ -209,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/salary/': typeof SalaryIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/site-sheet/': typeof SiteSheetIndexRoute
+  '/holiday-sheet/': typeof HolidaySheetIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/statements/': typeof StatementsIndexRoute
   '/subcontracting/': typeof SubcontractingIndexRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByTo {
   '/salary': typeof SalaryIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/site-sheet': typeof SiteSheetIndexRoute
+  '/holiday-sheet': typeof HolidaySheetIndexRoute
   '/staff': typeof StaffIndexRoute
   '/statements': typeof StatementsIndexRoute
   '/subcontracting': typeof SubcontractingIndexRoute
@@ -272,6 +280,7 @@ export interface FileRoutesById {
   '/salary/': typeof SalaryIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/site-sheet/': typeof SiteSheetIndexRoute
+  '/holiday-sheet/': typeof HolidaySheetIndexRoute
   '/staff/': typeof StaffIndexRoute
   '/statements/': typeof StatementsIndexRoute
   '/subcontracting/': typeof SubcontractingIndexRoute
@@ -305,6 +314,7 @@ export interface FileRouteTypes {
     | '/salary/'
     | '/settings/'
     | '/site-sheet/'
+    | '/holiday-sheet/'
     | '/staff/'
     | '/statements/'
     | '/subcontracting/'
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/salary'
     | '/settings'
     | '/site-sheet'
+    | '/holiday-sheet'
     | '/staff'
     | '/statements'
     | '/subcontracting'
@@ -367,6 +378,7 @@ export interface FileRouteTypes {
     | '/salary/'
     | '/settings/'
     | '/site-sheet/'
+    | '/holiday-sheet/'
     | '/staff/'
     | '/statements/'
     | '/subcontracting/'
@@ -399,6 +411,7 @@ export interface RootRouteChildren {
   SalaryIndexRoute: typeof SalaryIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SiteSheetIndexRoute: typeof SiteSheetIndexRoute
+  HolidaySheetIndexRoute: typeof HolidaySheetIndexRoute
   StaffIndexRoute: typeof StaffIndexRoute
   StatementsIndexRoute: typeof StatementsIndexRoute
   SubcontractingIndexRoute: typeof SubcontractingIndexRoute
@@ -570,6 +583,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteSheetIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/holiday-sheet/': {
+      id: '/holiday-sheet/'
+      path: '/holiday-sheet'
+      fullPath: '/holiday-sheet/'
+      preLoaderRoute: typeof HolidaySheetIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/staff/': {
       id: '/staff/'
       path: '/staff'
@@ -639,6 +659,7 @@ const rootRouteChildren: RootRouteChildren = {
   SalaryIndexRoute: SalaryIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SiteSheetIndexRoute: SiteSheetIndexRoute,
+  HolidaySheetIndexRoute: HolidaySheetIndexRoute,
   StaffIndexRoute: StaffIndexRoute,
   StatementsIndexRoute: StatementsIndexRoute,
   SubcontractingIndexRoute: SubcontractingIndexRoute,

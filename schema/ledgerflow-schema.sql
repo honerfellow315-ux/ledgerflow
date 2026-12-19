@@ -619,3 +619,13 @@ CREATE TABLE IF NOT EXISTS credit_note_line_items (
   is_hours       boolean NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS credit_note_line_items_note_idx ON credit_note_line_items (credit_note_id);
+
+-- Holiday Sheet module (see schema/holiday-sheet-migration.sql)
+CREATE TABLE IF NOT EXISTS holiday_balances (
+  staff_id   text NOT NULL REFERENCES payroll_staff(id) ON DELETE CASCADE,
+  month      text NOT NULL,
+  hours      numeric(10,2) NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (staff_id, month)
+);
+CREATE INDEX IF NOT EXISTS holiday_balances_month_idx ON holiday_balances (month);

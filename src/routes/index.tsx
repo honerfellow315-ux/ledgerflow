@@ -44,6 +44,9 @@ import { StatusBadge } from "@/components/app/StatusBadge";
 import { cn } from "@/lib/utils";
 import { RequireView } from "@/components/app/RequireView";
 import { PayrollHoursPanel } from "@/components/app/PayrollHoursPanel";
+import { MonthFilter } from "@/components/app/MonthFilter";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -79,9 +82,39 @@ function Dashboard() {
 }
 
 function DashboardContent() {
-  const { data, invoiceViews, invoiceViewsWithCredit } = useLedger();
+  const {
+    data,
+    invoiceViews: allInvoiceViews,
+    invoiceViewsWithCredit: allInvoiceViewsWithCredit,
+  } = useLedger();
   const { user, can, isAdmin } = usePermissions();
   const [range, setRange] = useState<RangeKey>("6M");
+
+  // Month / date filter for the cards and lists. Empty = all time (the old behaviour).
+  // Invoices are matched on their invoice date; payments on the date they were received.
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const periodOn = Boolean(fromDate || toDate);
+  const inPeriod = (date: string) => (!fromDate || date >= fromDate) && (!toDate || date <= toDate);
+  const invoiceViews = useMemo(
+    () => (periodOn ? allInvoiceViews.filter((i) => inPeriod(i.invoiceDate)) : allInvoiceViews),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allInvoiceViews, fromDate, toDate],
+  );
+  const invoiceViewsWithCredit = useMemo(
+    () =>
+      periodOn
+        ? allInvoiceViewsWithCredit.filter((i) => inPeriod(i.invoiceDate))
+        : allInvoiceViewsWithCredit,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allInvoiceViewsWithCredit, fromDate, toDate],
+  );
+  const periodLabel = useMemo(() => {
+    if (!periodOn) return "";
+    const fmt = (d: string) => formatDate(d);
+    if (fromDate && toDate) return `${fmt(fromDate)} – ${fmt(toDate)}`;
+    return fromDate ? `from ${fmt(fromDate)}` : `up to ${fmt(toDate)}`;
+  }, [periodOn, fromDate, toDate]);
 
   const firstName = (user?.displayName || user?.username || "").split(/\s+/)[0] ?? "";
 
@@ -115,12 +148,14 @@ function DashboardContent() {
   );
 
   const recentPayments = useMemo(() => {
-    const byInvoice = new Map(invoiceViews.map((i) => [i.id, i]));
-    return [...data.payments]
+    const byInvoice = new Map(allInvoiceViews.map((i) => [i.id, i]));
+    return data.payments
+      .filter((p) => !periodOn || inPeriod(p.date))
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 8)
       .map((p) => ({ ...p, invoice: byInvoice.get(p.invoiceId) }));
-  }, [data.payments, invoiceViews]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.payments, allInvoiceViews, fromDate, toDate]);
 
   // Same definition of "overdue" the header bell uses.
   const overdueRows = useMemo(
@@ -140,7 +175,7 @@ function DashboardContent() {
   const upcomingRows = useMemo(() => {
     const now = new Date();
     const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    return invoiceViewsWithCredit
+    return allInvoiceViewsWithCredit
       .filter((i) => i.effectiveOutstanding > 0.004 && i.ageing <= 0 && i.dueDate)
       .map((i) => ({
         ...i,
@@ -150,7 +185,7 @@ function DashboardContent() {
       }))
       .filter((i) => i.daysLeft >= 0 && i.daysLeft <= 14)
       .sort((a, b) => a.daysLeft - b.daysLeft);
-  }, [invoiceViewsWithCredit]);
+  }, [allInvoiceViewsWithCredit]);
 
   const chartData = useMemo(() => {
     const months = new Map<string, { month: string; invoiced: number; received: number }>();
@@ -158,7 +193,7 @@ function DashboardContent() {
       if (!months.has(key)) months.set(key, { month: key, invoiced: 0, received: 0 });
       return months.get(key)!;
     };
-    invoiceViews.forEach((i) => (ensure(monthKey(i.invoiceDate)).invoiced += i.total));
+    allInvoiceViews.forEach((i) => (ensure(monthKey(i.invoiceDate)).invoiced += i.total));
     data.payments.forEach((p) => (ensure(monthKey(p.date)).received += p.amount));
     const sorted = [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
     const visible =
@@ -175,11 +210,16 @@ function DashboardContent() {
       invoiced: round2(m.invoiced),
       received: round2(m.received),
     }));
-  }, [invoiceViews, data.payments, range]);
+  }, [allInvoiceViews, data.payments, range]);
 
   // Display-only ratios derived from the totals above.
   const collectionRate = totals.invoiced > 0 ? (totals.received / totals.invoiced) * 100 : 0;
   const outstandingShare = totals.invoiced > 0 ? (totals.outstanding / totals.invoiced) * 100 : 0;
+  const paymentCount = useMemo(() => {
+    if (!periodOn) return data.payments.length;
+    const ids = new Set(invoiceViews.map((i) => i.id));
+    return data.payments.filter((p) => ids.has(p.invoiceId)).length;
+  }, [periodOn, data.payments, invoiceViews]);
   const activeClients = data.clients.filter((c) => c.status === "active").length;
 
   const statusPaid = totals.paidCount;
@@ -233,7 +273,7 @@ function DashboardContent() {
       keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
     }
     const invoicedBy = new Map<string, number>();
-    invoiceViews.forEach((i) => {
+    allInvoiceViews.forEach((i) => {
       const k = monthKey(i.invoiceDate);
       invoicedBy.set(k, (invoicedBy.get(k) ?? 0) + i.total);
     });
@@ -256,7 +296,7 @@ function DashboardContent() {
       return inv - rec;
     });
     return { invoiced, received, outstanding };
-  }, [now, invoiceViews, data.payments]);
+  }, [now, allInvoiceViews, data.payments]);
 
   const pctChange = (series?: number[]) => {
     if (!series || series.length < 2) return null;
@@ -394,25 +434,73 @@ function DashboardContent() {
             </div>
           </Panel>
 
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Dashboard period"
+          >
+            <span className="text-[12.5px] text-muted-foreground">
+              {periodOn ? `Showing invoices dated ${periodLabel}` : "Showing all time"}
+            </span>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <MonthFilter
+                from={fromDate}
+                to={toDate}
+                onChange={(a, b) => {
+                  setFromDate(a);
+                  setToDate(b);
+                }}
+              />
+              <Input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="h-8 w-40 text-[13px]"
+                aria-label="Date from"
+                title="Date from"
+              />
+              <Input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="h-8 w-40 text-[13px]"
+                aria-label="Date to"
+                title="Date to"
+              />
+              {periodOn ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFromDate("");
+                    setToDate("");
+                  }}
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
           <div className="lf-cards4">
             <SummaryCard
               premium
               label="Total Invoiced"
               value={formatMoney(totals.invoiced)}
-              sublabel={`${invoiceViews.length} invoices inc VAT`}
+              sublabel={`${invoiceViews.length} invoices inc VAT${periodOn ? " in this period" : ""}`}
               icon={FileText}
               tone="success"
-              trend={pctChange(monthly?.invoiced)}
+              trend={periodOn ? null : pctChange(monthly?.invoiced)}
               spark={monthly?.invoiced}
             />
             <SummaryCard
               premium
               label="Total Received"
               value={formatMoney(totals.received)}
-              sublabel={`${collectionRate.toFixed(1)}% collection rate · ${data.payments.length} payments`}
+              sublabel={`${collectionRate.toFixed(1)}% collection rate · ${paymentCount} payments`}
               icon={Wallet}
               tone="default"
-              trend={pctChange(monthly?.received)}
+              trend={periodOn ? null : pctChange(monthly?.received)}
               spark={monthly?.received}
             />
             <SummaryCard
@@ -422,7 +510,7 @@ function DashboardContent() {
               sublabel={`${outstandingShare.toFixed(1)}% of invoiced`}
               icon={ReceiptText}
               tone="warning"
-              trend={pctChange(monthly?.outstanding)}
+              trend={periodOn ? null : pctChange(monthly?.outstanding)}
               spark={monthly?.outstanding}
             />
             <SummaryCard

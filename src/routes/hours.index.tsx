@@ -138,16 +138,31 @@ function HoursPageContent() {
     toDate,
   ]);
 
+  // With a month / date filter the cards describe the filtered rows; without one, the top card
+  // shows the current month as before.
+  const dateFiltered = Boolean(fromDate || toDate);
   const totals = useMemo(() => {
     const current = thisMonth();
     return {
       hoursThisMonth: round2(
-        data.hours.filter((h) => h.month === current).reduce((s, h) => s + h.totalHours, 0),
+        dateFiltered
+          ? rows.reduce((s, r) => s + r.totalHours, 0)
+          : data.hours.filter((h) => h.month === current).reduce((s, h) => s + h.totalHours, 0),
       ),
       remaining: round2(rows.reduce((s, r) => s + r.remaining, 0)),
       value: round2(rows.reduce((s, r) => s + r.value, 0)),
     };
-  }, [data.hours, rows]);
+  }, [data.hours, rows, dateFiltered]);
+
+  // Label for the top card: the month picked, a range, or this month.
+  const hoursCardLabel = dateFiltered
+    ? fromDate.slice(0, 7) === toDate.slice(0, 7) && fromDate && toDate
+      ? `Total Hours · ${formatMonth(fromDate.slice(0, 7))}`
+      : "Total Hours · Selected dates"
+    : "Total Hours This Month";
+  const hoursCardSub = dateFiltered
+    ? `${rows.length} monthly ${rows.length === 1 ? "entry" : "entries"} in view`
+    : formatMonth(thisMonth());
 
   const filtered = query || clientId !== "all" || companyId !== "all" || fromDate || toDate;
 
@@ -194,9 +209,9 @@ function HoursPageContent() {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <SummaryCard
-          label="Total Hours This Month"
+          label={hoursCardLabel}
           value={formatHours(totals.hoursThisMonth)}
-          sublabel={formatMonth(thisMonth())}
+          sublabel={hoursCardSub}
           icon={Clock}
         />
         <SummaryCard

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ReceiptText, Wallet } from "@/lib/icons";
 import { SummaryCard } from "@/components/app/SummaryCard";
@@ -28,13 +28,21 @@ interface Props {
   clientId: string | null;
   /** Months back shown (the screen's Period select). */
   months: number;
+  /** A month ("yyyy-mm") picked in the Month filter: the cards and detail show that month. */
+  focusMonth?: string | null;
   companyName: string | null;
 }
 
 /** Shows "—" instead of £0.00 so empty cells do not shout. */
 const moneyOrDash = (n: number) => (Math.abs(n) < 0.005 ? "—" : formatMoney(n));
 
-export function ProjectionView({ companyId, clientId, months, companyName }: Props) {
+export function ProjectionView({
+  companyId,
+  clientId,
+  months,
+  focusMonth = null,
+  companyName,
+}: Props) {
   const q = useQuery({
     queryKey: ["companyStats", "projection", companyId, clientId, months],
     queryFn: () => unwrap(getPaymentProjection({ data: { companyId, clientId, months } })),
@@ -70,7 +78,12 @@ export function ProjectionView({ companyId, clientId, months, companyName }: Pro
   }
   return (
     <div aria-busy={q.isFetching} className={cn(q.isFetching && "opacity-60 transition-opacity")}>
-      <ProjectionBody data={q.data} companyName={companyName} months={months} />
+      <ProjectionBody
+        data={q.data}
+        companyName={companyName}
+        months={months}
+        focusMonth={focusMonth}
+      />
     </div>
   );
 }
@@ -79,23 +92,34 @@ function ProjectionBody({
   data,
   companyName,
   months,
+  focusMonth,
 }: {
   data: PaymentProjectionResult;
   companyName: string | null;
   months: number;
+  focusMonth: string | null;
 }) {
   const thisMonth = data.asOf.slice(0, 7);
-  const [selected, setSelected] = useState<string>(thisMonth);
+  const [selected, setSelected] = useState<string>(focusMonth ?? thisMonth);
+  // Picking a month in the filter moves the detail to that month too.
+  useEffect(() => {
+    setSelected(focusMonth ?? thisMonth);
+  }, [focusMonth, thisMonth]);
   const [needText, setNeedText] = useState("");
   const [order, setOrder] = useState<"oldest" | "biggest">("oldest");
 
   const current = data.months.find((m) => m.phase === "current");
   // The cards show the last complete month: work done and money received in it.
   const prevMonthKey = addMonths(thisMonth, -1);
-  const prev = data.months.find((m) => m.month === prevMonthKey);
+  // With a month picked in the filter, the cards show that month instead.
+  const cardMonthKey = focusMonth ?? prevMonthKey;
+  const prev = data.months.find((m) => m.month === cardMonthKey);
   const received = current?.received ?? 0;
   const stillDue = current?.expected ?? 0;
   const comingThisMonth = round2(received + stillDue);
+  const cardMonth = focusMonth ? prev : current;
+  const cardStillDue = cardMonth?.expected ?? 0;
+  const cardTotal = round2((cardMonth?.received ?? 0) + cardStillDue);
 
   const need = Number(needText.replace(/[,£\s]/g, ""));
   const hasNeed = Number.isFinite(need) && need > 0;
@@ -144,23 +168,23 @@ function ProjectionBody({
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
-          label={`Work done in ${monthLabel(prevMonthKey)}`}
+          label={`Work done in ${monthLabel(cardMonthKey)}`}
           value={formatMoney(prev?.earned ?? 0)}
           sublabel="Billed for that month, before VAT"
           icon={ReceiptText}
           tone="default"
         />
         <SummaryCard
-          label={`Money received in ${monthLabel(prevMonthKey)}`}
+          label={`Money received in ${monthLabel(cardMonthKey)}`}
           value={formatMoney(prev?.received ?? 0)}
           sublabel="Payments that arrived in that month, from any invoice month"
           icon={Wallet}
           tone="success"
         />
         <SummaryCard
-          label="Still due this month"
-          value={formatMoney(stillDue)}
-          sublabel={`${formatMoney(comingThisMonth)} in total for this month`}
+          label={focusMonth ? `Still due in ${monthLabel(focusMonth)}` : "Still due this month"}
+          value={formatMoney(cardStillDue)}
+          sublabel={`${formatMoney(cardTotal)} in total for ${focusMonth ? "that" : "this"} month`}
           icon={Wallet}
           tone="default"
           title="Unpaid invoices whose due date is later this month"

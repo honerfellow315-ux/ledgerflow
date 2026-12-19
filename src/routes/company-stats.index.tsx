@@ -12,8 +12,8 @@ import { BillingStatsView } from "@/components/app/companyStats/BillingStatsView
 import { PayrollStatsView } from "@/components/app/companyStats/PayrollStatsView";
 import { ProjectionView } from "@/components/app/companyStats/ProjectionView";
 import { getCompanyStats, getStatsOptions } from "@/lib/actions/companyStats";
-import type { StatsKind } from "@/lib/companyStats/data";
-import { DEFAULT_PERIOD } from "@/lib/companyStats/format";
+import { MAX_STATS_MONTHS, type StatsKind } from "@/lib/companyStats/data";
+import { DEFAULT_PERIOD, monthLabel } from "@/lib/companyStats/format";
 import { formatDate } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
@@ -64,6 +64,29 @@ function CompanyStatsContent() {
   const [billingClient, setBillingClient] = useState<string | null>(null);
   const [payrollCompany, setPayrollCompany] = useState<string | null>(null);
   const [months, setMonths] = useState<number>(DEFAULT_PERIOD);
+  // Year / Month filter. With a year chosen it replaces the "Last N months" Period.
+  const [year, setYear] = useState<string | null>(null);
+  const [month, setMonth] = useState<number | null>(null);
+
+  // The chosen range as "yyyy-mm" keys (inclusive), or null when no year is chosen.
+  const range = useMemo(() => {
+    if (!year) return null;
+    const mm = month ? String(month).padStart(2, "0") : null;
+    return mm
+      ? { from: `${year}-${mm}`, to: `${year}-${mm}` }
+      : { from: `${year}-01`, to: `${year}-12` };
+  }, [year, month]);
+
+  // How many months back the server must load so the chosen range is inside it.
+  const fetchMonths = useMemo(() => {
+    if (!range) return months;
+    const now = new Date();
+    const back =
+      (now.getFullYear() - Number(range.from.slice(0, 4))) * 12 +
+      (now.getMonth() + 1 - Number(range.from.slice(5, 7))) +
+      1;
+    return Math.min(MAX_STATS_MONTHS, Math.max(months, back));
+  }, [range, months]);
 
   const optionsQ = useQuery({
     queryKey: ["companyStats", "options"],
@@ -93,8 +116,9 @@ function CompanyStatsContent() {
   const clientId = kind === "billing" ? billingClient : null;
 
   const statsQ = useQuery({
-    queryKey: ["companyStats", "stats", kind, companyId, clientId, months],
-    queryFn: () => unwrap(getCompanyStats({ data: { kind, companyId, clientId, months } })),
+    queryKey: ["companyStats", "stats", kind, companyId, clientId, fetchMonths],
+    queryFn: () =>
+      unwrap(getCompanyStats({ data: { kind, companyId, clientId, months: fetchMonths } })),
     enabled: kindAllowed && !projectionOn,
     placeholderData: keepPreviousData,
   });
@@ -172,7 +196,16 @@ function CompanyStatsContent() {
 
   const data = statsQ.data;
   // keepPreviousData can hand us the other tab's result for a moment: never draw it under this tab.
-  const current = data && data.kind === kind ? data : null;
+  const loaded = data && data.kind === kind ? data : null;
+  // Keep only the months inside the chosen Year / Month (the all-time figures stay as they are).
+  const keepRange = <T extends { month: string }>(list: T[]) =>
+    range ? list.filter((m) => m.month >= range.from && m.month <= range.to) : list;
+  const current = !loaded
+    ? null
+    : loaded.kind === "billing"
+      ? { ...loaded, months: keepRange(loaded.months) }
+      : { ...loaded, months: keepRange(loaded.months) };
+  const periodText = range ? (month ? monthLabel(range.from) : `the year ${year}`) : null;
   const fetching = statsQ.isFetching;
 
   let body;
@@ -192,6 +225,15 @@ function CompanyStatsContent() {
     );
   } else if (!current) {
     body = <StatsSkeleton />;
+  } else if (range && current.months.length === 0) {
+    body = (
+      <Panel>
+        <EmptyState
+          title="No figures for this selection"
+          description={`There are no months to show for ${periodText}. Choose another year or month.`}
+        />
+      </Panel>
+    );
   } else if (current.kind === "billing") {
     body = (
       <div className="space-y-3">
@@ -203,6 +245,7 @@ function CompanyStatsContent() {
           companyName={companyName}
           clientId={clientId}
           onPickClient={setBillingClient}
+          periodText={periodText}
         />
       </div>
     );
@@ -250,6 +293,10 @@ function CompanyStatsContent() {
             companyId={companyId}
             clientId={clientId}
             months={months}
+            year={year}
+            month={month}
+            onYearChange={setYear}
+            onMonthChange={setMonth}
             onCompanyChange={changeCompany}
             onClientChange={setBillingClient}
             onMonthsChange={setMonths}
@@ -269,7 +316,8 @@ function CompanyStatsContent() {
               <ProjectionView
                 companyId={companyId}
                 clientId={clientId}
-                months={months}
+                months={fetchMonths}
+                focusMonth={range && month ? range.from : null}
                 companyName={companyName}
               />
             ) : null}

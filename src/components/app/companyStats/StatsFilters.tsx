@@ -13,6 +13,27 @@ import { PERIOD_OPTIONS } from "@/lib/companyStats/format";
 /** Radix Select cannot hold an empty value, so "All ..." uses this marker. */
 const ALL = "__all__";
 
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** Years offered in the Year select: this year and the three before it, newest first. */
+function yearChoices(): string[] {
+  const y = new Date().getFullYear();
+  return [y, y - 1, y - 2, y - 3].map(String);
+}
+
 export interface StatsFiltersProps {
   kind: StatsKind;
   /** Companies of the current tab (already limited to what this user may see). */
@@ -22,6 +43,12 @@ export interface StatsFiltersProps {
   companyId: string | null;
   clientId: string | null;
   months: number;
+  /** Chosen year ("2026") or null for all. With no year the Period select decides the range. */
+  year: string | null;
+  /** Chosen month 1-12 or null for all months of the year. */
+  month: number | null;
+  onYearChange: (year: string | null) => void;
+  onMonthChange: (month: number | null) => void;
   onCompanyChange: (id: string | null) => void;
   onClientChange: (id: string | null) => void;
   onMonthsChange: (months: number) => void;
@@ -38,6 +65,10 @@ export function StatsFilters({
   companyId,
   clientId,
   months,
+  year,
+  month,
+  onYearChange,
+  onMonthChange,
   onCompanyChange,
   onClientChange,
   onMonthsChange,
@@ -88,8 +119,58 @@ export function StatsFilters({
         </Select>
       ) : null}
 
-      <Select value={String(months)} onValueChange={(v) => onMonthsChange(Number(v))}>
-        <SelectTrigger aria-label="Period">
+      <Select
+        value={year ?? ALL}
+        onValueChange={(v) => {
+          if (v === ALL) {
+            onYearChange(null);
+            onMonthChange(null);
+          } else onYearChange(v);
+        }}
+      >
+        <SelectTrigger aria-label="Year">
+          <SelectValue placeholder="All years" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>All years</SelectItem>
+          {yearChoices().map((y) => (
+            <SelectItem key={y} value={y}>
+              {y}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={month ? String(month) : ALL}
+        onValueChange={(v) => {
+          if (v === ALL) onMonthChange(null);
+          else {
+            onMonthChange(Number(v));
+            // A month needs a year: use this year when none is chosen yet.
+            if (!year) onYearChange(String(new Date().getFullYear()));
+          }
+        }}
+      >
+        <SelectTrigger aria-label="Month">
+          <SelectValue placeholder="All months" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>All months</SelectItem>
+          {MONTH_NAMES.map((name, i) => (
+            <SelectItem key={name} value={String(i + 1)}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={String(months)}
+        onValueChange={(v) => onMonthsChange(Number(v))}
+        disabled={Boolean(year)}
+      >
+        <SelectTrigger aria-label="Period" title={year ? "Clear Year to use Period" : undefined}>
           <SelectValue placeholder="Period" />
         </SelectTrigger>
         <SelectContent>

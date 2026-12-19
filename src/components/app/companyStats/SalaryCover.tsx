@@ -6,11 +6,7 @@ import { EmptyState, Panel, PanelHeader, TableWrap } from "@/components/app/Pane
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSalaryProjection } from "@/lib/actions/companyStats";
-import {
-  addMonths,
-  type PaymentProjectionResult,
-  type SalaryMonth,
-} from "@/lib/companyStats/data";
+import { addMonths, type PaymentProjectionResult, type SalaryMonth } from "@/lib/companyStats/data";
 import { countText, monthLabel } from "@/lib/companyStats/format";
 import { formatMoney, round2 } from "@/lib/ledger/calc";
 import { errorMessage } from "@/lib/payroll/queries";
@@ -168,8 +164,8 @@ function CoverBody({ data, salary }: { data: PaymentProjectionResult; salary: Sa
                 <>
                   After paying the remaining{" "}
                   <span className="num font-semibold">{formatMoney(sal.toPay)}</span> of salary,{" "}
-                  <span className="num font-semibold text-success">{formatMoney(sel.left)}</span>{" "}
-                  is left.
+                  <span className="num font-semibold text-success">{formatMoney(sel.left)}</span> is
+                  left.
                 </>
               ) : (
                 <>
@@ -274,9 +270,9 @@ function CoverBody({ data, salary }: { data: PaymentProjectionResult; salary: Sa
           </Table>
         </TableWrap>
         <p className="px-4 pb-3 pt-2 text-xs text-muted-foreground">
-          Money in = received so far + unpaid invoices still due in that month (VAT included).
-          Still to pay = the balances of staff not yet paid in full; overpaid staff do not reduce
-          it. Same numbers as the Salary Sheet screen.
+          Money in = received so far + unpaid invoices still due in that month (VAT included). Still
+          to pay = the balances of staff not yet paid in full; overpaid staff do not reduce it. Same
+          numbers as the Salary Sheet screen.
         </p>
       </Panel>
     </div>

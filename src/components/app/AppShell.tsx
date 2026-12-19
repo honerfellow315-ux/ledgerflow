@@ -70,6 +70,7 @@ type NavPath =
   | "/subcontracting"
   | "/salary"
   | "/payroll"
+  | "/holiday-sheet"
   | "/staff"
   | "/timesheets"
   | "/tasks"
@@ -125,6 +126,7 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
       { to: "/salary", label: "Salary Sheet", icon: Banknote, module: "salary" },
       { to: "/payroll", label: "Payroll Sheet", icon: FileSpreadsheet, module: "payroll" },
       { to: "/payslips", label: "Payslips", icon: FileBadge, module: "payroll" },
+      { to: "/holiday-sheet", label: "Holiday Sheet", icon: FileSpreadsheet, module: "payroll" },
     ],
   },
   {

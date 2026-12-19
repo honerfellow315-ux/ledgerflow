@@ -999,3 +999,19 @@ export const siteSheetRows = pgTable(
     index("site_sheet_rows_invoice_idx").on(t.invoiceNumber),
   ],
 );
+
+// Holiday Sheet: the hand-entered "balance (pending)" hours per guard per month
+// (see schema/holiday-sheet-migration.sql). Paid holiday hours and the uniform month
+// are NOT stored here: they are read live from the payroll sheets.
+export const holidayBalances = pgTable(
+  "holiday_balances",
+  {
+    staffId: text("staff_id")
+      .notNull()
+      .references(() => payrollStaff.id, { onDelete: "cascade" }),
+    month: text("month").notNull(), // yyyy-mm
+    hours: numeric("hours", { precision: 10, scale: 2, mode: "number" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.staffId, t.month] })],
+);

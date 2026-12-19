@@ -4,6 +4,7 @@
 --   1. company-access-migration.sql       (per-user company access)
 --   2. follow-ups-per-invoice-migration.sql (overdue follow-ups per invoice)
 --   3. approval follow-ups per invoice (Approval Follow-ups screen, one row per invoice)
+--   4. holiday_balances (Holiday Sheet, hand-entered balances)
 --
 -- Safe to run more than once (IF NOT EXISTS everywhere).
 -- It only ADDS columns and tables. It never deletes or changes existing rows,
@@ -63,5 +64,15 @@ FROM approval_follow_up_state s
 JOIN invoices i ON i.client_id = s.client_id AND i.deleted_at IS NULL AND i.approved = false
 WHERE s.next_follow_up IS NOT NULL OR s.promised_date IS NOT NULL
 ON CONFLICT (invoice_id) DO NOTHING;
+
+-- ---------- 4. Holiday Sheet (hand-entered balances) ----------
+CREATE TABLE IF NOT EXISTS holiday_balances (
+  staff_id   text NOT NULL REFERENCES payroll_staff(id) ON DELETE CASCADE,
+  month      text NOT NULL,
+  hours      numeric(10,2) NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (staff_id, month)
+);
+CREATE INDEX IF NOT EXISTS holiday_balances_month_idx ON holiday_balances (month);
 
 COMMIT;
