@@ -131,7 +131,7 @@ function PaymentsPageContent() {
       `payments-${new Date().toISOString().slice(0, 10)}`,
       "Payments",
       [
-        { header: "Payment Date", width: 14 },
+        { header: "Paid Date", width: 14 },
         { header: "Client", width: 28 },
         { header: "Company", width: 24 },
         { header: "End Client", width: 22 },
@@ -341,9 +341,9 @@ function PaymentsPageContent() {
             <Table className="min-w-[900px]">
               <THead>
                 <TR>
-                  <TH>Payment Date</TH>
                   <TH>Client</TH>
                   <TH>Invoice</TH>
+                  <TH>Paid Date</TH>
                   <TH>Payment Method</TH>
                   <TH align="right">Amount</TH>
                   <TH>Reference</TH>
@@ -354,28 +354,29 @@ function PaymentsPageContent() {
               <TBody>
                 {rows.map(({ payment, invoice, client, ownerId }) => (
                   <TR key={payment.id}>
-                    <TD>{formatDate(payment.date)}</TD>
-                    <TD>
+                    <TD className="max-w-[260px]">
                       <Link
                         to="/clients/$clientId"
                         params={{ clientId: ownerId }}
-                        className="hover:underline"
+                        title={client?.company ?? "Unknown"}
+                        className="block truncate hover:underline"
                       >
                         {client?.company ?? "Unknown"}
                       </Link>
                       {invoice?.endClient?.trim() ? (
-                        <div className="text-[11px] font-normal text-muted-foreground">
+                        <div className="truncate text-[11px] font-normal text-muted-foreground">
                           End client: {invoice.endClient.trim()}
                         </div>
                       ) : null}
                     </TD>
                     <TD mono>{invoice?.number ?? "—"}</TD>
+                    <TD className="whitespace-nowrap">{formatDate(payment.date)}</TD>
                     <TD>{payment.method}</TD>
                     <TD mono align="right" className="font-medium">
                       {formatMoney(payment.amount)}
                     </TD>
                     <TD mono>{payment.reference || "—"}</TD>
-                    <TD className="max-w-[220px] truncate whitespace-nowrap text-muted-foreground">
+                    <TD className="max-w-[160px] truncate whitespace-nowrap text-muted-foreground">
                       {payment.notes || "—"}
                     </TD>
                     <TD align="right">
