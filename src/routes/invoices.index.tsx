@@ -87,6 +87,21 @@ export const Route = createFileRoute("/invoices/")({
   component: InvoicesPage,
 });
 
+function localTodayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Overdue (red) = due date passed and money still outstanding;
+// Due (yellow) = still outstanding but not yet past the due date; null = settled.
+function dueStatusOf(
+  inv: { dueDate: string; effectiveOutstanding: number },
+  todayIso: string,
+): "overdue" | "due" | null {
+  if (inv.effectiveOutstanding <= 0.004 || !inv.dueDate) return null;
+  return inv.dueDate < todayIso ? "overdue" : "due";
+}
+
 function InvoicesPage() {
   return (
     <RequireView module="invoices">
@@ -108,6 +123,8 @@ function InvoicesPageContent() {
   const [query, setQuery] = useState(search.q ?? "");
   const [status, setStatus] = useState("all");
   const [approval, setApproval] = useState(search.approval ?? "all");
+  // "all" | "overdue" | "due" — see dueStatusOf().
+  const [dueFilter, setDueFilter] = useState("all");
   const [clientId, setClientId] = useState(search.client ?? "all");
   const [companyId, setCompanyId] = useState("all");
   // "all" = every invoice; UNASSIGNED_END_CLIENT = invoices with no End Client.
@@ -199,18 +216,7 @@ function InvoicesPageContent() {
   }, [data.payments]);
 
   // Today as YYYY-MM-DD in local time, to compare with the due date.
-  const todayIso = (() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  })();
-  // Overdue (red) = due date passed and money still outstanding;
-  // Due (yellow) = still outstanding but not yet past the due date; null = settled.
-  const dueStatusOf = (inv: InvoiceView & { effectiveOutstanding: number }) =>
-    inv.effectiveOutstanding <= 0.004 || !inv.dueDate
-      ? null
-      : inv.dueDate < todayIso
-        ? ("overdue" as const)
-        : ("due" as const);
+  const todayIso = localTodayIso();
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -219,6 +225,7 @@ function InvoicesPageContent() {
       .filter((i) =>
         approval === "all" ? true : (i.approved ? "approved" : "unapproved") === approval,
       )
+      .filter((i) => (dueFilter === "all" ? true : dueStatusOf(i, todayIso) === dueFilter))
       .filter((i) => (clientId === "all" ? true : i.clientId === clientId))
       .filter((i) => (companyId === "all" ? true : clientCompanyId.get(i.clientId) === companyId))
       .filter((i) => matchesEndClient(i, endClient === "all" ? "" : endClient))
@@ -242,6 +249,8 @@ function InvoicesPageContent() {
     query,
     status,
     approval,
+    dueFilter,
+    todayIso,
     clientId,
     companyId,
     endClient,
@@ -315,7 +324,11 @@ function InvoicesPageContent() {
         lastPaidDate.get(inv.id) ?? "",
         inv.effectiveOutstanding,
         inv.effectiveStatus,
-        dueStatusOf(inv) === "overdue" ? "Overdue" : dueStatusOf(inv) === "due" ? "Due" : "",
+        dueStatusOf(inv, todayIso) === "overdue"
+          ? "Overdue"
+          : dueStatusOf(inv, todayIso) === "due"
+            ? "Due"
+            : "",
         inv.approved ? "Approved" : "Unapproved",
       ]),
     ).catch(() => toast.error("Export failed."));
@@ -419,6 +432,16 @@ function InvoicesPageContent() {
                 <SelectItem value="unpaid">Unpaid</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={dueFilter} onValueChange={setDueFilter}>
+              <SelectTrigger className="h-8 w-40 text-[13px]" aria-label="Due status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All due status</SelectItem>
+                <SelectItem value="overdue">Overdue</SelectItem>
+                <SelectItem value="due">Due</SelectItem>
+              </SelectContent>
+            </Select>
             <Select value={approval} onValueChange={setApproval}>
               <SelectTrigger className="h-8 w-40 text-[13px]">
                 <SelectValue />
@@ -504,6 +527,7 @@ function InvoicesPageContent() {
             {query ||
             status !== "all" ||
             approval !== "all" ||
+            dueFilter !== "all" ||
             clientId !== "all" ||
             companyId !== "all" ||
             endClient !== "all" ||
@@ -516,6 +540,7 @@ function InvoicesPageContent() {
                   setQuery("");
                   setStatus("all");
                   setApproval("all");
+                  setDueFilter("all");
                   setClientId("all");
                   setCompanyId("all");
                   setEndClient("all");
@@ -698,7 +723,7 @@ function InvoicesPageContent() {
                       </TD>
                       <TD>
                         {(() => {
-                          const ds = dueStatusOf(inv);
+                          const ds = dueStatusOf(inv, todayIso);
                           return ds ? <StatusBadge kind="due" status={ds} /> : "—";
                         })()}
                       </TD>
