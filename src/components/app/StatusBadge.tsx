@@ -29,7 +29,16 @@ const creditStyles: Record<CreditNoteStatus, string> = {
   applied: "bg-success-soft text-success border-success/25",
 };
 
+export type DueStatus = "overdue" | "due";
+
+const dueStyles: Record<DueStatus, string> = {
+  overdue: "bg-danger-soft text-destructive border-destructive/25",
+  due: "bg-warning-soft text-warning border-warning/25",
+};
+
 const labels: Record<string, string> = {
+  overdue: "Overdue",
+  due: "Due",
   paid: "Paid",
   partial: "Partial",
   unpaid: "Unpaid",
@@ -48,8 +57,8 @@ export function StatusBadge({
   kind = "invoice",
   className,
 }: {
-  status: InvoiceStatus | ClientStatus | CreditNoteStatus | ApprovalStatus;
-  kind?: "invoice" | "client" | "credit" | "approval";
+  status: InvoiceStatus | ClientStatus | CreditNoteStatus | ApprovalStatus | DueStatus;
+  kind?: "invoice" | "client" | "credit" | "approval" | "due";
   className?: string;
 }) {
   const styles =
@@ -59,7 +68,9 @@ export function StatusBadge({
         ? clientStyles[status as ClientStatus]
         : kind === "approval"
           ? approvalStyles[status as ApprovalStatus]
-          : creditStyles[status as CreditNoteStatus];
+          : kind === "due"
+            ? dueStyles[status as DueStatus]
+            : creditStyles[status as CreditNoteStatus];
 
   return (
     <span

@@ -187,6 +187,31 @@ function InvoicesPageContent() {
     [data.clients],
   );
 
+  // Most recent payment date per invoice ("Paid Date" column).
+  const lastPaidDate = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const pay of data.payments) {
+      if (!pay.date) continue;
+      const prev = m.get(pay.invoiceId);
+      if (!prev || pay.date > prev) m.set(pay.invoiceId, pay.date);
+    }
+    return m;
+  }, [data.payments]);
+
+  // Today as YYYY-MM-DD in local time, to compare with the due date.
+  const todayIso = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  })();
+  // Overdue (red) = due date passed and money still outstanding;
+  // Due (yellow) = still outstanding but not yet past the due date; null = settled.
+  const dueStatusOf = (inv: InvoiceView & { effectiveOutstanding: number }) =>
+    inv.effectiveOutstanding <= 0.004 || !inv.dueDate
+      ? null
+      : inv.dueDate < todayIso
+        ? ("overdue" as const)
+        : ("due" as const);
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return invoiceViewsWithCredit
@@ -267,8 +292,10 @@ function InvoicesPageContent() {
         { header: "VAT", width: 12, money: true },
         { header: "Inc VAT", width: 14, money: true },
         { header: "Paid", width: 14, money: true },
+        { header: "Paid Date", width: 13 },
         { header: "Outstanding", width: 14, money: true },
         { header: "Status", width: 10 },
+        { header: "Due Status", width: 11 },
         { header: "Approval", width: 12 },
       ],
       rows.map((inv) => [
@@ -285,8 +312,10 @@ function InvoicesPageContent() {
         inv.vat,
         inv.total,
         inv.paid,
+        lastPaidDate.get(inv.id) ?? "",
         inv.effectiveOutstanding,
         inv.effectiveStatus,
+        dueStatusOf(inv) === "overdue" ? "Overdue" : dueStatusOf(inv) === "due" ? "Due" : "",
         inv.approved ? "Approved" : "Unapproved",
       ]),
     ).catch(() => toast.error("Export failed."));
@@ -506,7 +535,7 @@ function InvoicesPageContent() {
             />
           ) : (
             <TableWrap>
-              <Table className="min-w-[1440px]">
+              <Table className="min-w-[1640px]">
                 <THead>
                   <TR>
                     <TH>Invoice No.</TH>
@@ -517,11 +546,13 @@ function InvoicesPageContent() {
                     <TH align="right">VAT</TH>
                     <TH align="right">Inc VAT</TH>
                     <TH align="right">Paid</TH>
+                    <TH>Paid Date</TH>
                     <TH align="right">Outstanding</TH>
                     <TH align="right">Total Hrs</TH>
                     <TH align="right">Processed Hrs</TH>
                     <TH align="right">Remaining Hrs</TH>
                     <TH>Status</TH>
+                    <TH>Due Status</TH>
                     <TH>Approval</TH>
                     <TH align="right">Actions</TH>
                   </TR>
@@ -559,6 +590,9 @@ function InvoicesPageContent() {
                       </TD>
                       <TD mono align="right">
                         {formatMoney(inv.paid)}
+                      </TD>
+                      <TD>
+                        {lastPaidDate.has(inv.id) ? formatDate(lastPaidDate.get(inv.id)!) : "—"}
                       </TD>
                       <TD mono align="right">
                         <div>{formatMoney(inv.effectiveOutstanding)}</div>
@@ -661,6 +695,12 @@ function InvoicesPageContent() {
                             </span>
                           ) : null}
                         </div>
+                      </TD>
+                      <TD>
+                        {(() => {
+                          const ds = dueStatusOf(inv);
+                          return ds ? <StatusBadge kind="due" status={ds} /> : "—";
+                        })()}
                       </TD>
                       <TD>
                         <StatusBadge
