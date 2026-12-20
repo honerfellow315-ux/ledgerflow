@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Field } from "./Field";
 import { useLedger } from "@/lib/ledger/store";
+import { usePermissions } from "@/lib/ledger/permissions";
 import { expenseTotal, formatMoney } from "@/lib/ledger/calc";
 import type { Expense, PaymentMethod } from "@/lib/ledger/types";
 
@@ -49,13 +50,19 @@ export function ExpenseDialog({
   onOpenChange: (v: boolean) => void;
   expense?: Expense | null | undefined;
 }) {
-  const { data, invoiceViews, addExpense, updateExpense } = useLedger();
+  const { data, invoiceViews, addExpense, updateExpense, updateSettings } = useLedger();
+  const { can } = usePermissions();
+  const canAddCategory = can("settings", "edit");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [newCategory, setNewCategory] = useState("");
   const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState<Errors>({});
 
   useEffect(() => {
     if (!open) return;
     setErrors({});
+    setAddingCategory(false);
+    setNewCategory("");
     if (expense) {
       setForm({
         date: expense.date,
@@ -93,6 +100,25 @@ export function ExpenseDialog({
       } as Expense),
     [form.amountExVat, form.vatAmount],
   );
+
+  // Let the user create their own category on the spot. It is saved to the
+  // shared expense category list (settings) so it appears everywhere.
+  const confirmNewCategory = () => {
+    const name = newCategory.trim().slice(0, 100);
+    if (!name) {
+      setErrors((e) => ({ ...e, category: "Type a category name." }));
+      return;
+    }
+    const existing = data.settings.expenseCategories.find(
+      (c) => c.toLowerCase() === name.toLowerCase(),
+    );
+    if (!existing) {
+      updateSettings({ expenseCategories: [...data.settings.expenseCategories, name] });
+    }
+    set("category", existing ?? name);
+    setAddingCategory(false);
+    setNewCategory("");
+  };
 
   const validate = (): Errors => {
     const next: Errors = {};
@@ -168,18 +194,58 @@ export function ExpenseDialog({
             />
           </Field>
           <Field label="Category" error={errors.category}>
-            <Select value={form.category} onValueChange={(v) => set("category", v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select category" />
-              </SelectTrigger>
-              <SelectContent>
-                {data.settings.expenseCategories.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {addingCategory ? (
+              <div className="flex gap-2">
+                <Input
+                  autoFocus
+                  maxLength={100}
+                  placeholder="New category name"
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      confirmNewCategory();
+                    }
+                  }}
+                />
+                <Button type="button" onClick={confirmNewCategory}>
+                  Add
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setAddingCategory(false);
+                    setNewCategory("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <Select
+                value={form.category}
+                onValueChange={(v) => {
+                  if (v === "__add_new__") setAddingCategory(true);
+                  else set("category", v);
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {data.settings.expenseCategories.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                  {canAddCategory ? (
+                    <SelectItem value="__add_new__">+ Add new category…</SelectItem>
+                  ) : null}
+                </SelectContent>
+              </Select>
+            )}
           </Field>
           <Field
             label="Description"
