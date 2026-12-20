@@ -140,7 +140,7 @@ function HolidaySheetContent() {
   const [showAll, setShowAll] = useState(false);
   /** "all" = every month of the year, otherwise one month (yyyy-mm) */
   const [month, setMonth] = useState("all");
-  /** "all" or one guard status (Active, P45, Need P45, Terminated) */
+  /** "all", "inactive" (everything except Active) or one guard status */
   const [status, setStatus] = useState("all");
   const canEdit = can("payroll", "edit");
 
@@ -161,7 +161,8 @@ function HolidaySheetContent() {
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return data.rows.filter((r) => {
-      if (status !== "all" && r.status !== status) return false;
+      if (status === "inactive" ? r.status === "Active" : status !== "all" && r.status !== status)
+        return false;
       if (!showAll && !hasData(r)) return false;
       if (
         month !== "all" &&
@@ -315,11 +316,11 @@ function HolidaySheetContent() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
-              {Object.keys(STATUS_STYLE).map((st) => (
-                <SelectItem key={st} value={st}>
-                  {st}
-                </SelectItem>
-              ))}
+              <SelectItem value="Active">Active</SelectItem>
+              <SelectItem value="inactive">Not active (all)</SelectItem>
+              <SelectItem value="P45">P45</SelectItem>
+              <SelectItem value="Need P45">Need P45</SelectItem>
+              <SelectItem value="Terminated">Terminated</SelectItem>
             </SelectContent>
           </Select>
           <div className="relative w-full sm:w-64">
