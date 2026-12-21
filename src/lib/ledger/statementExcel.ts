@@ -35,6 +35,7 @@ export interface StatementXlsxInput {
     description: string;
     poReference: string;
     note: string;
+    processStatus: string;
   }[];
   openingBalance?: number | undefined;
   ledger: {
@@ -72,6 +73,7 @@ export async function downloadStatementXlsx(input: StatementXlsxInput): Promise<
     { width: 16 },
     { width: 16 },
     { width: 38 },
+    { width: 26 },
   ];
 
   const head = {
@@ -150,6 +152,7 @@ export async function downloadStatementXlsx(input: StatementXlsxInput): Promise<
       "PO reference",
       "Outstanding",
       "Note",
+      "Process status",
     ]);
     for (const o of input.outstandingInvoices) {
       const row = ws.addRow([
@@ -162,6 +165,7 @@ export async function downloadStatementXlsx(input: StatementXlsxInput): Promise<
         safe(o.poReference),
         o.outstanding,
         safe(o.note),
+        o.processStatus,
       ]);
       money(row.getCell(8));
     }

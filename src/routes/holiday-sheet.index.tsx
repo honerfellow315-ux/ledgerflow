@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { unwrap } from "@/lib/unwrap";
 import { errorMessage } from "@/lib/payroll/queries";
-import { getHolidaySheet, setHolidayBalance } from "@/lib/actions/holidaySheet";
+import { getHolidaySheet, setHolidayBalance, setHolidayPaid } from "@/lib/actions/holidaySheet";
 import { exportHolidayWorkbook } from "@/lib/holiday/excel";
 import {
   financialYearMonths,
@@ -83,12 +83,18 @@ const Pill = ({ text, styles }: { text: string; styles: Record<string, string> }
   </span>
 );
 
-/** One hand-entered balance cell: saves on blur / Enter, empty clears it. */
-function BalanceCell({
+/** One hand-entered hours cell (balance or paid): saves on blur / Enter, empty clears it. */
+function HoursCell({
   value,
   disabled,
   onSave,
+  label = "Balance hours",
+  title,
+  manual,
 }: {
+  label?: string;
+  title?: string | undefined;
+  manual?: boolean | undefined;
   value: number | undefined;
   disabled: boolean;
   onSave: (value: number | null) => void;
@@ -115,7 +121,8 @@ function BalanceCell({
       value={draft ?? shown}
       disabled={disabled}
       inputMode="decimal"
-      aria-label="Balance hours"
+      aria-label={label}
+      title={title}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
@@ -125,7 +132,7 @@ function BalanceCell({
           (e.target as HTMLInputElement).blur();
         }
       }}
-      className="num h-8 w-20 min-w-0 rounded-sm border border-transparent bg-transparent px-2 text-right text-[12px] text-foreground hover:border-border focus:border-ring focus:bg-surface focus:outline-hidden disabled:cursor-default"
+      className={`num h-8 w-20 min-w-0 rounded-sm border border-transparent px-2 text-right text-[12px] text-foreground hover:border-border focus:border-ring focus:bg-surface focus:outline-hidden disabled:cursor-default ${manual ? "bg-info-soft" : "bg-transparent"}`}
     />
   );
 }
@@ -137,6 +144,8 @@ function HolidaySheetContent() {
   const [year, setYear] = useState(thisYear);
   const [tab, setTab] = useState<"entry" | "paid">("entry");
   const [query, setQuery] = useState("");
+  /** "all" or one payroll company id */
+  const [companyId, setCompanyId] = useState("all");
   const [showAll, setShowAll] = useState(false);
   /** "all" = every month of the year, otherwise one month (yyyy-mm) */
   const [month, setMonth] = useState("all");
@@ -144,12 +153,17 @@ function HolidaySheetContent() {
   const [status, setStatus] = useState("all");
   const canEdit = can("payroll", "edit");
 
-  const key = ["holidaySheet", year] as const;
+  const company = companyId === "all" ? undefined : companyId;
+  const key = ["holidaySheet", year, companyId] as const;
   const q = useQuery({
     queryKey: key,
-    queryFn: () => unwrap(getHolidaySheet({ data: { year } })),
+    queryFn: () =>
+      unwrap(getHolidaySheet({ data: company ? { year, companyId: company } : { year } })),
+    // Keeps the table (and the company list) on screen while another company loads.
+    placeholderData: (previous) => previous,
   });
-  const data: HolidaySheetData = q.data ?? { year, months: [], rows: [] };
+  const data: HolidaySheetData = q.data ?? { year, months: [], companies: [], rows: [] };
+  const companyName = data.companies.find((c) => c.id === companyId)?.name ?? "";
   const yearMonths = useMemo(() => financialYearMonths(year), [year]);
   const shownMonths = useMemo(
     () => (month === "all" ? data.months : data.months.filter((m) => m === month)),
@@ -211,16 +225,32 @@ function HolidaySheetContent() {
     );
     try {
       await unwrap(setHolidayBalance({ data: { staffId: row.staffId, month, hours: value } }));
+      void qc.invalidateQueries({ queryKey: ["holidaySheet"] });
     } catch (err) {
       qc.setQueryData(key, before);
       toast.error(errorMessage(err, "Could not save that balance."));
     }
   }
 
+  async function savePaid(row: HolidayRow, month: string, value: number | null) {
+    try {
+      await unwrap(
+        setHolidayPaid({
+          data: { staffId: row.staffId, companyId: row.entryCompanyId, month, hours: value },
+        }),
+      );
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not save the paid hours."));
+    }
+    // Reload: clearing a cell brings the payroll figure back.
+    await qc.invalidateQueries({ queryKey: ["holidaySheet"] });
+  }
+
   const years = [thisYear + 1, thisYear, thisYear - 1, thisYear - 2];
   const head = (
     <>
       <TH>Guard Name</TH>
+      <TH>Company</TH>
       <TH>Status</TH>
       <TH>NI Number</TH>
       <TH>Join Date</TH>
@@ -246,7 +276,7 @@ function HolidaySheetContent() {
       <Panel>
         <PanelHeader
           title="Holiday Sheet"
-          description="Uniform month and holiday hours paid fill in from the payroll sheets. Only the balances are typed by hand."
+          description="Uniform month and holiday hours paid fill in from the payroll sheets. Balances are typed by hand; a paid figure typed by hand (shaded) replaces the payroll one — clear the cell to go back."
           actions={
             <>
               <ExportMenu
@@ -254,7 +284,10 @@ function HolidaySheetContent() {
                   {
                     label: "Export Excel",
                     onSelect: () =>
-                      void exportHolidayWorkbook({ ...data, months: shownMonths, rows }),
+                      void exportHolidayWorkbook(
+                        { ...data, months: shownMonths, rows },
+                        companyName,
+                      ),
                     disabled: rows.length === 0,
                   },
                 ]}
@@ -279,6 +312,19 @@ function HolidaySheetContent() {
               Holiday Paid Sheet
             </Button>
           </div>
+          <Select value={companyId} onValueChange={setCompanyId}>
+            <SelectTrigger className="h-8 w-52 text-[13px]" aria-label="Filter by company">
+              <SelectValue placeholder="Company" />
+            </SelectTrigger>
+            <SelectContent className="max-h-64">
+              <SelectItem value="all">All companies</SelectItem>
+              {data.companies.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select
             value={String(year)}
             onValueChange={(v) => {
@@ -355,7 +401,7 @@ function HolidaySheetContent() {
           />
         ) : (
           <TableWrap>
-            <Table className="min-w-[1400px]">
+            <Table className="min-w-[1560px]">
               <THead>
                 <TR>
                   {head}
@@ -388,6 +434,7 @@ function HolidaySheetContent() {
                   return (
                     <TR key={r.staffId}>
                       <TD className="font-medium">{r.name}</TD>
+                      <TD>{r.companies.join(", ") || "—"}</TD>
                       <TD>
                         <Pill text={r.status} styles={STATUS_STYLE} />
                       </TD>
@@ -400,15 +447,27 @@ function HolidaySheetContent() {
                       {shownMonths.map((m) =>
                         tab === "entry" ? (
                           <TD key={m} align="right" className="px-1">
-                            <BalanceCell
+                            <HoursCell
                               value={r.balances[m]}
                               disabled={!canEdit}
                               onSave={(v) => void saveBalance(r, m, v)}
                             />
                           </TD>
                         ) : (
-                          <TD key={m} mono align="right">
-                            {r.paid[m] ? hours(r.paid[m]) : ""}
+                          <TD key={m} align="right" className="px-1">
+                            <HoursCell
+                              value={r.paid[m]}
+                              label={`Paid hours, ${r.name}, ${monthShort(m)}`}
+                              manual={r.manualPaid[m]}
+                              title={
+                                r.entryCompanyId
+                                  ? undefined
+                                  : "In more than one company: select a company above to enter."
+                              }
+                              // Not while another company's rows are still on screen.
+                              disabled={!canEdit || !r.entryCompanyId || q.isPlaceholderData}
+                              onSave={(v) => void savePaid(r, m, v)}
+                            />
                           </TD>
                         ),
                       )}

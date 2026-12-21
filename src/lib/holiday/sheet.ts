@@ -14,8 +14,14 @@ export interface HolidayRow {
   /** Latest month (yyyy-mm) in which a uniform cost was paid, or "" */
   uniformMonth: string;
   rate: number;
-  /** Holiday hours paid through payroll, per month (yyyy-mm). Read-only: comes from payroll. */
+  /** Names of the payroll companies this guard belongs to (only the selected one when filtered). */
+  companies: string[];
+  /** Company a typed paid figure is saved to; "" when the guard is in several (pick one first). */
+  entryCompanyId: string;
+  /** Holiday hours paid per month (yyyy-mm): payroll, unless typed by hand. */
   paid: Record<string, number>;
+  /** Months whose paid figure includes a hand-typed entry. */
+  manualPaid: Record<string, boolean>;
   /** Hand-entered balance (pending) hours, per month (yyyy-mm). */
   balances: Record<string, number>;
 }
@@ -23,6 +29,8 @@ export interface HolidayRow {
 export interface HolidaySheetData {
   year: number;
   months: string[];
+  /** Payroll companies this user may see, for the company filter. */
+  companies: { id: string; name: string }[];
   rows: HolidayRow[];
 }
 

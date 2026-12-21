@@ -52,7 +52,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Invoice, InvoiceStatus } from "@/lib/ledger/types";
+import {
+  PROCESS_STATUS_LABEL,
+  processStatusLabel,
+  type Invoice,
+  type InvoiceStatus,
+  type ProcessStatus,
+} from "@/lib/ledger/types";
 import type { InvoiceView } from "@/lib/ledger/calc";
 
 export const Route = createFileRoute("/invoices/")({
@@ -102,6 +108,47 @@ function dueStatusOf(
   return inv.dueDate < todayIso ? "overdue" : "due";
 }
 
+/** The note on the list: saves on blur / Enter, Escape cancels. */
+function NoteCell({
+  value,
+  label,
+  disabled,
+  onSave,
+}: {
+  value: string;
+  label: string;
+  disabled: boolean;
+  onSave: (value: string) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    if (draft.trim() === value.trim()) return setDraft(null);
+    // Keep the typed text on screen until the save succeeds.
+    void onSave(draft).then(
+      () => setDraft(null),
+      () => toast.error("Could not save the note."),
+    );
+  };
+  return (
+    <input
+      value={draft ?? value}
+      disabled={disabled}
+      maxLength={2000}
+      aria-label={label}
+      title={draft ?? value}
+      placeholder={disabled ? "" : "Add note…"}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") setDraft(null);
+      }}
+      className="h-8 w-52 rounded-sm border border-transparent bg-transparent px-2 text-[12px] text-foreground hover:border-border focus:border-ring focus:bg-surface focus:outline-hidden"
+    />
+  );
+}
+
 function InvoicesPage() {
   return (
     <RequireView module="invoices">
@@ -118,6 +165,7 @@ function InvoicesPageContent() {
     creditBalanceByClient,
     deleteInvoice,
     clearInvoicePayments,
+    setInvoiceTracking,
   } = useLedger();
   const { can } = usePermissions();
   const [query, setQuery] = useState(search.q ?? "");
@@ -306,6 +354,8 @@ function InvoicesPageContent() {
         { header: "Status", width: 10 },
         { header: "Due Status", width: 11 },
         { header: "Approval", width: 12 },
+        { header: "Process Status", width: 26 },
+        { header: "Notes", width: 44 },
       ],
       rows.map((inv) => [
         inv.number,
@@ -330,6 +380,8 @@ function InvoicesPageContent() {
             ? "Due"
             : "",
         inv.approved ? "Approved" : "Unapproved",
+        processStatusLabel(inv.processStatus),
+        inv.notes ?? "",
       ]),
     ).catch(() => toast.error("Export failed."));
   };
@@ -560,7 +612,7 @@ function InvoicesPageContent() {
             />
           ) : (
             <TableWrap>
-              <Table className="min-w-[1640px]">
+              <Table className="min-w-[2040px]">
                 <THead>
                   <TR>
                     <TH>Invoice No.</TH>
@@ -577,8 +629,10 @@ function InvoicesPageContent() {
                     <TH align="right">Processed Hrs</TH>
                     <TH align="right">Remaining Hrs</TH>
                     <TH>Status</TH>
+                    <TH>Process Status</TH>
                     <TH>Due Status</TH>
                     <TH>Approval</TH>
+                    <TH>Notes</TH>
                     <TH align="right">Actions</TH>
                   </TR>
                 </THead>
@@ -722,6 +776,32 @@ function InvoicesPageContent() {
                         </div>
                       </TD>
                       <TD>
+                        <Select
+                          value={inv.processStatus ?? "none"}
+                          onValueChange={(v) => {
+                            setInvoiceTracking(inv.id, {
+                              processStatus: v === "none" ? null : (v as ProcessStatus),
+                            }).catch(() => toast.error("Could not save the process status."));
+                          }}
+                          disabled={!can("invoices", "edit")}
+                        >
+                          <SelectTrigger
+                            className="h-7 w-52 text-[12px]"
+                            aria-label={`Process status for ${inv.number}`}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent align="start">
+                            <SelectItem value="none">—</SelectItem>
+                            {Object.entries(PROCESS_STATUS_LABEL).map(([key, text]) => (
+                              <SelectItem key={key} value={key}>
+                                {text}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TD>
+                      <TD>
                         {(() => {
                           const ds = dueStatusOf(inv, todayIso);
                           return ds ? <StatusBadge kind="due" status={ds} /> : "—";
@@ -731,6 +811,14 @@ function InvoicesPageContent() {
                         <StatusBadge
                           kind="approval"
                           status={inv.approved ? "approved" : "unapproved"}
+                        />
+                      </TD>
+                      <TD>
+                        <NoteCell
+                          value={inv.notes ?? ""}
+                          label={`Note for ${inv.number}`}
+                          disabled={!can("invoices", "edit")}
+                          onSave={(notes) => setInvoiceTracking(inv.id, { notes })}
                         />
                       </TD>
                       <TD align="right">

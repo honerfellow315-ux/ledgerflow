@@ -7,6 +7,14 @@
 
 export type ClientStatus = "active" | "on-hold" | "closed";
 export type InvoiceStatus = "paid" | "partial" | "unpaid";
+export const PROCESS_STATUS_LABEL = {
+  "additional-invoice": "Additional invoice given",
+  "credit-invoice": "Credit invoice given",
+  "awaiting-comments": "Awaiting comments",
+} as const;
+export type ProcessStatus = keyof typeof PROCESS_STATUS_LABEL;
+export const processStatusLabel = (s: ProcessStatus | undefined): string =>
+  s ? (PROCESS_STATUS_LABEL[s] ?? "") : "";
 export type ApprovalStatus = "approved" | "unapproved";
 export type CreditNoteStatus = "draft" | "issued" | "applied";
 // Free-form / reusable — Settings > Payment Methods can add custom ones
@@ -116,6 +124,8 @@ export interface Invoice {
    * "remaining"). VAT is charged on amountExVat - vatPaidBefore, frozen. */
   vatPaidBefore?: number | undefined;
   paymentTerms: string;
+  /** Follow-up stage; undefined = none. */
+  processStatus?: ProcessStatus | undefined;
   notes?: string;
   lineItems?: InvoiceLineItem[] | undefined;
   /** Approval status, entirely separate from payment status. Defaults to false. */

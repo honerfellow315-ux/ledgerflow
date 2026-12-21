@@ -1,3 +1,4 @@
+import { processStatusLabel } from "@/lib/ledger/types";
 import { multiCompanyClients, groupStatement } from "@/lib/ledger/statementGroups";
 import { GroupedStatement } from "@/components/app/statements/GroupedStatement";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -442,6 +443,7 @@ function StatementsPageContent() {
         ageing: r.dueStatus === "overdue" ? r.ageing : null,
         description: r.description || "",
         poReference: r.poReference || "",
+        processStatus: processStatusLabel(r.processStatus),
         note: [
           r.credited > 0.004 ? `after ${formatMoney(r.credited)} credit note deducted` : "",
           r.creditApplied > 0.004 ? `after ${formatMoney(r.creditApplied)} credit applied` : "",
@@ -777,6 +779,7 @@ function StatementsPageContent() {
                     <TH align="right">Outstanding</TH>
                     <TH>Due Date</TH>
                     <TH>Status</TH>
+                    <TH>Process Status</TH>
                     <TH align="right">Ageing</TH>
                     <TH>Description</TH>
                     <TH>PO No.</TH>
@@ -808,6 +811,7 @@ function StatementsPageContent() {
                           {DUE_STATUS_LABEL[r.dueStatus]}
                         </span>
                       </TD>
+                      <TD>{processStatusLabel(r.processStatus) || "—"}</TD>
                       <TD mono align="right">
                         {r.dueStatus === "overdue" ? r.ageing : "—"}
                       </TD>
@@ -1278,6 +1282,9 @@ function StatementDocument({
                           <th className="sd-num">Outstanding</th>
                           <th>Due Date</th>
                           <th>Status</th>
+                          {outstandingInvoices.some((r) => r.processStatus) ? (
+                            <th>Process Status</th>
+                          ) : null}
                           <th className="sd-num">Ageing</th>
                           <th>Description</th>
                           <th>PO No.</th>
@@ -1309,6 +1316,9 @@ function StatementDocument({
                             >
                               {DUE_STATUS_LABEL[r.dueStatus]}
                             </td>
+                            {outstandingInvoices.some((x) => x.processStatus) ? (
+                              <td>{processStatusLabel(r.processStatus) || "—"}</td>
+                            ) : null}
                             <td className="sd-num">{r.dueStatus === "overdue" ? r.ageing : "—"}</td>
                             <td>{r.description || "—"}</td>
                             <td className="sd-nowrap">{r.poReference || "—"}</td>
@@ -1544,6 +1554,9 @@ function StatementDocumentSafari({
                           <th className="sd-num">Outstanding</th>
                           <th>Due Date</th>
                           <th>Status</th>
+                          {outstandingInvoices.some((r) => r.processStatus) ? (
+                            <th>Process Status</th>
+                          ) : null}
                           <th className="sd-num">Ageing</th>
                           <th>Description</th>
                           <th>PO No.</th>
@@ -1575,6 +1588,9 @@ function StatementDocumentSafari({
                             >
                               {DUE_STATUS_LABEL[r.dueStatus]}
                             </td>
+                            {outstandingInvoices.some((x) => x.processStatus) ? (
+                              <td>{processStatusLabel(r.processStatus) || "—"}</td>
+                            ) : null}
                             <td className="sd-num">{r.dueStatus === "overdue" ? r.ageing : "—"}</td>
                             <td>{r.description || "—"}</td>
                             <td className="sd-nowrap">{r.poReference || "—"}</td>

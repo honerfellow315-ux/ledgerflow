@@ -12,7 +12,10 @@ const dateOf = (iso: string): Date | string => {
   return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : "";
 };
 
-export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<void> {
+export async function exportHolidayWorkbook(
+  data: HolidaySheetData,
+  companyName = "",
+): Promise<void> {
   if (typeof window === "undefined") return;
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
@@ -26,13 +29,14 @@ export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<voi
       cell.border = { bottom: { style: "thin", color: { argb: "FF9AA5B1" } } };
       cell.alignment = { vertical: "middle", wrapText: true };
     });
-    ws.views = [{ state: "frozen", xSplit: 1, ySplit: headerRow }];
+    ws.views = [{ state: "frozen", xSplit: 2, ySplit: headerRow }];
   };
 
   // Sheet 1: hand-entered balances (+ the auto-filled uniform month)
   const entry = wb.addWorksheet("Holiday Sheet entry");
   entry.addRow([
     "Guard Name",
+    "Company",
     "Status",
     "NI Number",
     "Join Date",
@@ -46,6 +50,7 @@ export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<voi
     const t = totalsOf(r, data.months);
     const row = entry.addRow([
       safe(r.name),
+      safe(r.companies.join(", ")),
       r.status,
       safe(r.ni),
       dateOf(r.joinDate),
@@ -55,11 +60,12 @@ export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<voi
       t.lastEntryMonth ? t.latestBalance : null,
       t.lastEntryMonth ? monthShort(t.lastEntryMonth) : "",
     ]);
-    row.getCell(4).numFmt = "dd/mm/yyyy";
+    row.getCell(5).numFmt = "dd/mm/yyyy";
   }
   style(entry, 1);
   entry.columns = [
     { width: 28 },
+    { width: 26 },
     { width: 11 },
     { width: 16 },
     { width: 12 },
@@ -74,6 +80,7 @@ export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<voi
   const paid = wb.addWorksheet("Holiday Paid Sheet");
   paid.addRow([
     "Guard Name",
+    "Company",
     "Status",
     "NI Number",
     "Join Date",
@@ -89,6 +96,7 @@ export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<voi
     const t = totalsOf(r, data.months);
     const row = paid.addRow([
       safe(r.name),
+      safe(r.companies.join(", ")),
       r.status,
       safe(r.ni),
       dateOf(r.joinDate),
@@ -100,12 +108,13 @@ export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<voi
       t.paidAmount,
       t.state,
     ]);
-    row.getCell(4).numFmt = "dd/mm/yyyy";
-    row.getCell(5 + 12 + 4).numFmt = "#,##0.00";
+    row.getCell(5).numFmt = "dd/mm/yyyy";
+    row.getCell(6 + data.months.length + 4).numFmt = "#,##0.00";
   }
   style(paid, 1);
   paid.columns = [
     { width: 28 },
+    { width: 26 },
     { width: 11 },
     { width: 16 },
     { width: 12 },
@@ -125,7 +134,11 @@ export async function exportHolidayWorkbook(data: HolidaySheetData): Promise<voi
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `holiday-sheet-${data.year}-${data.year + 1}.xlsx`;
+  const slug = companyName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  a.download = `holiday-sheet-${slug ? `${slug}-` : ""}${data.year}-${data.year + 1}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
 }

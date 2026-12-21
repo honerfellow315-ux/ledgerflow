@@ -10,6 +10,7 @@ import { money, vatPercent, hoursAmount } from "../limits";
 import { db, withTransaction } from "../server/db";
 import { invoices, invoiceLineItems, settings } from "../../../drizzle/schema";
 import { requirePermission } from "../server/auth";
+import type { ProcessStatus } from "../ledger/types";
 import { hasPermission } from "../permissions";
 import { uid } from "../server/id";
 import { stripNulls, stripNullsAll } from "../server/normalize";
@@ -115,6 +116,7 @@ export const listInvoices = createServerFn({ method: "GET" }).handler(async () =
   }
   return rows.map((inv) => ({
     ...inv,
+    processStatus: inv.processStatus as ProcessStatus | undefined,
     vatMode: inv.vatMode === "remaining" ? ("remaining" as const) : ("full" as const),
     lineItems: byInvoiceId.get(inv.id) ?? [],
   }));
@@ -260,4 +262,39 @@ export const deleteInvoice = createServerFn({ method: "POST" })
       label: existing ? `Invoice ${existing.number}` : data.id,
     });
     return { ok: true };
+  });
+
+/**
+ * Process status and the internal note, edited straight from the Invoices list.
+ * Writes ONLY the fields that were sent, so nothing else on the invoice can change.
+ */
+export const setInvoiceTracking = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.string().min(1),
+      processStatus: z
+        .enum(["additional-invoice", "credit-invoice", "awaiting-comments"])
+        .nullable()
+        .optional(),
+      notes: z.string().max(2000).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const actor = await requirePermission("invoices", "edit");
+    const patch: { processStatus?: string | null; notes?: string | null } = {};
+    if (data.processStatus !== undefined) patch.processStatus = data.processStatus;
+    if (data.notes !== undefined) patch.notes = data.notes.trim() || null;
+    if (Object.keys(patch).length === 0) return { ok: true as const };
+    const [current] = await db.select().from(invoices).where(eq(invoices.id, data.id)).limit(1);
+    if (!current || current.deletedAt) throw new Error("Invoice no longer exists.");
+    await db.update(invoices).set(patch).where(eq(invoices.id, data.id));
+    await recordActivity({
+      actor,
+      action: "updated",
+      module: "invoices",
+      entityId: data.id,
+      label: `Invoice ${current.number}`,
+      details: changedFieldsSummary(patch),
+    });
+    return { ok: true as const };
   });

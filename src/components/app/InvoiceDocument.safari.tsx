@@ -297,7 +297,6 @@ export function InvoiceDocumentSafari({
 
               <section className="id-terms">
                 {invoice.paymentTerms ? <p>Payment terms: {invoice.paymentTerms}</p> : null}
-                {invoice.notes ? <p className="id-lines">{invoice.notes}</p> : null}
               </section>
 
               {bankDetails ? (

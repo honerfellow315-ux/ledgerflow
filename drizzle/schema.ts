@@ -230,6 +230,8 @@ export const invoices = pgTable(
     vatRate: numeric("vat_rate", { precision: 5, scale: 2, mode: "number" }).notNull().default(20),
     paymentTerms: text("payment_terms").notNull().default(""),
     notes: text("notes"),
+    // Follow-up stage chosen on the Invoices list; NULL = none. See PROCESS_STATUS_LABEL.
+    processStatus: text("process_status"),
     // Approval status — deliberately separate from payment status (see below).
     approved: boolean("approved").notNull().default(false),
     // 'full' (default) applies VAT to the whole amountExVat, unchanged from
@@ -1014,4 +1016,22 @@ export const holidayBalances = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.staffId, t.month] })],
+);
+
+// Holiday Paid Sheet: hours typed by hand. One row REPLACES the payroll figure for that
+// guard + payroll company + month; deleting it brings the payroll figure back.
+export const holidayPaidEntries = pgTable(
+  "holiday_paid_entries",
+  {
+    staffId: text("staff_id")
+      .notNull()
+      .references(() => payrollStaff.id, { onDelete: "cascade" }),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => payrollCompanies.id, { onDelete: "cascade" }),
+    month: text("month").notNull(), // yyyy-mm
+    hours: numeric("hours", { precision: 10, scale: 2, mode: "number" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.staffId, t.companyId, t.month] })],
 );

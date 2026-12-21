@@ -1,3 +1,4 @@
+import { processStatusLabel } from "@/lib/ledger/types";
 import type { CSSProperties } from "react";
 import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import type { Client, Settings } from "@/lib/ledger/types";
@@ -135,6 +136,9 @@ export function InvoiceStatusDocument({
                           <th className="sd-num">Outstanding</th>
                           <th>Due Date</th>
                           <th>Status</th>
+                          {outstandingInvoices.some((r) => r.processStatus) ? (
+                            <th>Process Status</th>
+                          ) : null}
                           <th className="sd-num">Ageing</th>
                           <th>Description</th>
                           <th>PO No.</th>
@@ -166,6 +170,9 @@ export function InvoiceStatusDocument({
                             >
                               {DUE_STATUS_LABEL[r.dueStatus]}
                             </td>
+                            {outstandingInvoices.some((x) => x.processStatus) ? (
+                              <td>{processStatusLabel(r.processStatus) || "—"}</td>
+                            ) : null}
                             <td className="sd-num">{r.dueStatus === "overdue" ? r.ageing : "—"}</td>
                             <td>{r.description || "—"}</td>
                             <td className="sd-nowrap">{r.poReference || "—"}</td>

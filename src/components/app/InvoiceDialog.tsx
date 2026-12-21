@@ -1238,7 +1238,11 @@ export function InvoiceDialog({
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Notes" htmlFor="inv-notes" className="sm:col-span-2">
+              <Field
+                label="Notes (internal, not printed)"
+                htmlFor="inv-notes"
+                className="sm:col-span-2"
+              >
                 <Textarea
                   id="inv-notes"
                   rows={2}

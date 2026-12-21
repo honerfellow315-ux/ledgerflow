@@ -36,6 +36,7 @@ import {
   addInvoice as addInvoiceFn,
   updateInvoice as updateInvoiceFn,
   deleteInvoice as deleteInvoiceFn,
+  setInvoiceTracking as setInvoiceTrackingFn,
 } from "@/lib/actions/invoices";
 import {
   listPayments,
@@ -119,6 +120,11 @@ interface LedgerContextValue {
   /** Resolves once the server has saved the change; rejects with the server's error. */
   updateInvoice: (id: string, patch: Partial<Invoice>) => Promise<void>;
   deleteInvoice: (id: string) => void;
+  /** Saves only the process status and/or internal note of one invoice. */
+  setInvoiceTracking: (
+    id: string,
+    patch: { processStatus?: Invoice["processStatus"] | null; notes?: string },
+  ) => Promise<void>;
   addPayment: (payment: Omit<Payment, "id">) => void;
   updatePayment: (id: string, patch: Partial<Payment>) => void;
   deletePayment: (id: string) => void;
@@ -232,6 +238,10 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   };
   const updateInvoice = async (id: string, patch: Partial<Invoice>): Promise<void> => {
     await unwrap(updateInvoiceFn({ data: { id, patch } }));
+    await qc.invalidateQueries({ queryKey: KEYS.invoices });
+  };
+  const setInvoiceTracking: LedgerContextValue["setInvoiceTracking"] = async (id, patch) => {
+    await unwrap(setInvoiceTrackingFn({ data: { id, ...patch } }));
     await qc.invalidateQueries({ queryKey: KEYS.invoices });
   };
   const deleteInvoice = action(
@@ -372,6 +382,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     addInvoice,
     updateInvoice,
     deleteInvoice,
+    setInvoiceTracking,
     addPayment,
     updatePayment,
     clearInvoicePayments,
