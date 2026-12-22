@@ -21,6 +21,7 @@ import { ExportMenu } from "@/components/app/ExportMenu";
 import { FilterBar } from "@/components/app/FilterBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/DataTable";
 import { StatusBadge } from "@/components/app/StatusBadge";
+import { NiHoursPanel } from "@/components/app/NiHoursPanel";
 import { HoursDialog } from "@/components/app/HoursDialog";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { SummaryCard } from "@/components/app/SummaryCard";
@@ -66,8 +67,31 @@ const monthOverlaps = (month: string, from: string, to: string) =>
 function HoursPage() {
   return (
     <RequireView module="hours">
-      <HoursPageContent />
+      <HoursTabs />
     </RequireView>
+  );
+}
+
+function HoursTabs() {
+  const [ni, setNi] = useState(false);
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <Button variant={ni ? "outline" : "default"} onClick={() => setNi(false)}>
+          Client hours
+        </Button>
+        <Button variant={ni ? "default" : "outline"} onClick={() => setNi(true)}>
+          NI weekly hours
+        </Button>
+      </div>
+      {/* Both stay mounted so unsaved NI entries survive switching tabs. */}
+      <div hidden={ni}>
+        <HoursPageContent />
+      </div>
+      <div hidden={!ni}>
+        <NiHoursPanel />
+      </div>
+    </div>
   );
 }
 

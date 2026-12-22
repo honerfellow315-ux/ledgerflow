@@ -1035,3 +1035,10 @@ export const holidayPaidEntries = pgTable(
   },
   (t) => [primaryKey({ columns: [t.staffId, t.companyId, t.month] })],
 );
+
+// Hours > NI Weekly: one saved sheet per month (see src/lib/niHours/calc.ts).
+export const hoursNiMonths = pgTable("hours_ni_months", {
+  month: text("month").primaryKey(),
+  data: jsonb("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

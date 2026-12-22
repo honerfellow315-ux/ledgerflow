@@ -205,6 +205,9 @@ function SalaryPageContent() {
   const totals = useMemo(() => sumRows(filtered), [filtered]);
   const allTotals = useMemo(() => sumRows(rows), [rows]);
   const companies = sheet?.companies ?? [];
+  const reviewedCount = rows.filter((r) => r.entry.checkStatus === "Reviewed").length;
+  const verifiedCount = rows.filter((r) => r.entry.checkStatus === "Verified").length;
+  const notCheckedCount = rows.filter((r) => r.entry.checkStatus === "").length;
   const nPay = Math.max(4, ...rows.map((r) => r.payments.length));
   const liveRow = rows.find((r) => r.entry.id === openEntryId) ?? null;
   const filtersOn =
@@ -421,6 +424,12 @@ function SalaryPageContent() {
               value={money(allTotals.outstanding)}
               tone={allTotals.outstanding > 0 ? "warning" : "success"}
             />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <SummaryCard label="Checked" value={String(reviewedCount + verifiedCount)} />
+            <SummaryCard label="Not checked" value={String(notCheckedCount)} tone="warning" />
+            <SummaryCard label="Reviewed" value={String(reviewedCount)} />
+            <SummaryCard label="Verified" value={String(verifiedCount)} tone="success" />
           </div>
           <p className="-mt-1 px-1 text-[11px] leading-relaxed text-muted-foreground">
             Totals = <span className="font-mono">SUMIF(column, &quot;&gt;0&quot;)</span>: the sum of
