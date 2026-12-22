@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Upload } from "@/lib/icons";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getNiMonth, saveNiMonth } from "@/lib/actions/niHours";
@@ -47,6 +48,7 @@ export function NiHoursPanel() {
   const [dirty, setDirty] = useState(false);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
+  const fileRef = useRef<HTMLInputElement>(null);
   const saved = useQuery({
     queryKey: ["ni-month", month],
     queryFn: () => unwrap(getNiMonth({ data: { month } })),
@@ -128,18 +130,23 @@ export function NiHoursPanel() {
           }}
         />
         {edit ? (
-          <label className="text-sm">
-            Upload RSS + ESS{" "}
+          <>
+            <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>
+              <Upload className="size-4" />
+              Upload RSS + ESS
+            </Button>
             <input
+              ref={fileRef}
               type="file"
               accept=".xlsx"
               multiple
+              className="hidden"
               onChange={(e) => {
                 void upload([...(e.target.files ?? [])]);
                 e.target.value = "";
               }}
             />
-          </label>
+          </>
         ) : null}
         <label className="text-sm">
           Week start days{" "}
