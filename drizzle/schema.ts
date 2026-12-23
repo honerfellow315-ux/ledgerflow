@@ -1051,3 +1051,14 @@ export const holidayRates = pgTable("holiday_rates", {
   rate: numeric("rate", { precision: 10, scale: 2, mode: "number" }).notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const holidaySettled = pgTable(
+  "holiday_settled",
+  {
+    staffId: text("staff_id")
+      .notNull()
+      .references(() => payrollStaff.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.staffId, t.year] })],
+);

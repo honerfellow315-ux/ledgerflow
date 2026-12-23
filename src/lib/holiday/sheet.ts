@@ -26,6 +26,8 @@ export interface HolidayRow {
   manualPaid: Record<string, boolean>;
   /** Hand-entered balance (pending) hours, per month (yyyy-mm). */
   balances: Record<string, number>;
+  /** Marked by a person as fully paid for this year: nothing is pending. */
+  settled: boolean;
 }
 
 export interface HolidaySheetData {
@@ -129,9 +131,10 @@ export function totalsOf(
   const taken = round2(months.reduce((sum, m) => sum + (row.paid[m] ?? 0), 0));
   // No balance (or 0) typed: nothing is owed, the total is simply what was paid.
   const total = round2(latestBalance > 0 ? latestBalance : paidInYear + latestBalance);
-  const pending = round2(total - paidInYear);
-  const state =
-    total === 0 && paidInYear === 0
+  const pending = row.settled ? 0 : round2(total - paidInYear);
+  const state = row.settled
+    ? "Paid"
+    : total === 0 && paidInYear === 0
       ? "No holiday"
       : pending === 0
         ? "Paid"

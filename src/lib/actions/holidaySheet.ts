@@ -6,6 +6,7 @@ import {
   holidayBalances,
   holidayPaidEntries,
   holidayRates,
+  holidaySettled,
   payrollCompanies,
   payrollCompanyStaff,
   payrollLines,
@@ -128,7 +129,7 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
     const companyList = companies.map((c) => ({ id: c.id, name: c.name }));
     if (staffIds.length === 0) return { year: data.year, months, companies: companyList, rows: [] };
 
-    const [staffRows, balanceRows, rateRows] = await Promise.all([
+    const [staffRows, balanceRows, rateRows, settledRows] = await Promise.all([
       db
         .select({
           id: payrollStaff.id,
@@ -162,8 +163,19 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
           console.error("holiday_rates could not be read", err);
           return [];
         }),
+      db
+        .select({ staffId: holidaySettled.staffId })
+        .from(holidaySettled)
+        .where(and(inArray(holidaySettled.staffId, staffIds), eq(holidaySettled.year, data.year)))
+        // The sheet must still open if the holiday_settled SQL has not been run yet.
+        .catch((err: unknown) => {
+          console.error("holiday_settled could not be read", err);
+          return [];
+        }),
     ]);
     const typedRates = new Map(rateRows.map((r) => [r.staffId, Number(r.rate)]));
+
+    const settled = new Set(settledRows.map((r) => r.staffId));
 
     const byStaff = <T extends { staffId: string }>(list: T[]) => {
       const map = new Map<string, T[]>();
@@ -235,6 +247,7 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
         paid,
         manualPaid,
         balances,
+        settled: settled.has(s.id),
       };
     });
     rows.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
@@ -377,6 +390,45 @@ export const setHolidayRate = createServerFn({ method: "POST" })
       entityId: data.staffId,
       label: `Holiday rate — ${staff.name}`,
       details: data.rate === null ? "back to payroll rate" : `£${data.rate}`,
+    });
+    return { ok: true as const };
+  });
+
+/** Marks (or unmarks) a guard's holiday for one financial year as fully paid. */
+export const setHolidaySettled = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      staffId: z.string().min(1),
+      year: z.number().int().min(2000).max(2100),
+      settled: z.boolean(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const actor = await requirePermission("payroll", "edit");
+    const [staff] = await db
+      .select({ name: payrollStaff.name })
+      .from(payrollStaff)
+      .where(eq(payrollStaff.id, data.staffId))
+      .limit(1);
+    if (!staff) throw new Response("Staff member not found", { status: 404 });
+
+    if (data.settled) {
+      await db
+        .insert(holidaySettled)
+        .values({ staffId: data.staffId, year: data.year })
+        .onConflictDoNothing();
+    } else {
+      await db
+        .delete(holidaySettled)
+        .where(and(eq(holidaySettled.staffId, data.staffId), eq(holidaySettled.year, data.year)));
+    }
+    await recordActivity({
+      actor,
+      action: "updated",
+      module: "payroll",
+      entityId: data.staffId,
+      label: `Holiday status — ${staff.name} (${data.year})`,
+      details: data.settled ? "marked paid" : "mark removed",
     });
     return { ok: true as const };
   });

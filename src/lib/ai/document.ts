@@ -71,7 +71,7 @@ export function reviewedDocument(
     }
     const p = parseBankMatrix([HEADERS.bank, ...d.rows]);
     if (p.problems.length) throw new Error(p.problems.slice(0, 3).join(" "));
-    if (!p.lines.length) throw new Error("No incoming transactions were found.");
+    if (!p.lines.length) throw new Error("No transactions were found.");
     if (p.lines.length + p.skippedOut !== d.rows.length)
       throw new Error("Every bank row needs an amount. Correct or remove blank rows.");
     return { kind, parsed: { ...p, fileName, fileHash } };

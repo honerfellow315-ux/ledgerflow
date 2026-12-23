@@ -35,8 +35,8 @@ export function StatementReview({
         <DialogHeader>
           <DialogTitle>Review the statement reading</DialogTitle>
           <DialogDescription>
-            {statement.fileName}: {statement.lines.length} money-in rows, total {formatMoney(total)}
-            . {statement.skippedOut} money-out rows excluded. Nothing has been uploaded yet.
+            {statement.fileName}: {statement.lines.length} rows, net total {formatMoney(total)}.
+            Money out shows with a minus sign. Nothing has been uploaded yet.
           </DialogDescription>
         </DialogHeader>
         <p className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-sm">
@@ -50,7 +50,7 @@ export function StatementReview({
               <tr>
                 <th className="p-2 text-left">Date</th>
                 <th className="p-2 text-left">Description</th>
-                <th className="p-2 text-right">Money in</th>
+                <th className="p-2 text-right">Amount</th>
               </tr>
             </thead>
             <tbody>

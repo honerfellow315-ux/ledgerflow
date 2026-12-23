@@ -1,11 +1,10 @@
 import { AiDocumentDialog } from "@/components/app/AiDocumentDialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertTriangle,
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -34,21 +33,22 @@ import { Pill } from "@/components/app/timesheets/badges";
 import { MatchDialog } from "@/components/app/bankMatch/MatchDialog";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import {
-  confirmLine,
-  confirmMatched,
+  categorise,
+  chooseInvoice,
+  createCategory,
   deleteBankStatement,
-  ignoreBankLine,
+  deleteCategory,
   listBank,
   undoBankLine,
   uploadStatement,
-  type BankFilter,
 } from "@/lib/actions/bankMatch";
 import { formatDate, formatMoney } from "@/lib/ledger/calc";
+import { monthShort } from "@/lib/holiday/sheet";
 import { errorMessage } from "@/lib/payroll/queries";
 import { unwrap } from "@/lib/unwrap";
 import { StatementReview } from "@/components/app/bankMatch/StatementReview";
 import { parseBankFile, type ParsedStatement } from "@/lib/bankMatch/parse";
-import type { BankLine, LineStatus } from "@/lib/bankMatch/data";
+import type { BankLine } from "@/lib/bankMatch/data";
 
 export const Route = createFileRoute("/bank-match/")({
   head: () => ({
@@ -73,13 +73,12 @@ function BankMatchPage() {
 
 const PAGE_SIZE = 50;
 
-const STATUS: Record<LineStatus, { label: string; tone: "good" | "warn" | "bad" | "mute" }> = {
-  matched: { label: "Matched", tone: "good" },
-  review: { label: "Needs a look", tone: "warn" },
-  none: { label: "No match", tone: "bad" },
-  confirmed: { label: "Recorded", tone: "good" },
-  ignored: { label: "Ignored", tone: "mute" },
-};
+type View = "all" | "matched" | "unmatched" | "out";
+
+const sum = (list: BankLine[]) => list.reduce((s, l) => s + Math.round(l.amount * 100), 0) / 100;
+
+const SELECT =
+  "h-8 rounded-md border border-border bg-surface px-2 text-[12px] text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring disabled:opacity-60";
 
 function BankMatchContent() {
   const { can, ready } = usePermissions();
@@ -89,46 +88,32 @@ function BankMatchContent() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [aiOpen, setAiOpen] = useState(false);
-  const [filter, setFilter] = useState<BankFilter>("all");
+  const [view, setView] = useState<View>("all");
+  /** "all", "none" (uncategorised) or a category id */
+  const [category, setCategory] = useState("all");
+  const [month, setMonth] = useState("all");
   const [q, setQ] = useState("");
-  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [newName, setNewName] = useState("");
   const [choosing, setChoosing] = useState<BankLine | null>(null);
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<{ file: string; list: string[] } | null>(null);
   const [pendingStatement, setPendingStatement] = useState<ParsedStatement | null>(null);
-  const [bulkOpen, setBulkOpen] = useState(false);
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null);
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setSearch(q.trim());
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [q]);
-
   const listQ = useQuery({
-    queryKey: ["bankMatch", "list", filter, search, page],
-    queryFn: () => unwrap(listBank({ data: { filter, search, page, pageSize: PAGE_SIZE } })),
+    queryKey: ["bankMatch", "list"],
+    queryFn: () => unwrap(listBank()),
     enabled: ready && allowed,
-    placeholderData: keepPreviousData,
   });
   const data = listQ.data;
-  const rows = data?.rows ?? [];
-  const counts = data?.counts;
-  const total = data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const refresh = () => qc.invalidateQueries({ queryKey: ["bankMatch"] });
-  // Recording a payment also changes invoices, payments, statements and follow-ups.
-  const refreshAll = async () => {
-    await Promise.all([
-      refresh(),
-      qc.invalidateQueries({ queryKey: ["followUps"] }),
-      qc.invalidateQueries({ queryKey: ["invoices"] }),
-      qc.invalidateQueries({ queryKey: ["payments"] }),
-    ]);
-  };
+  // A changed filter starts again at page 1 with nothing ticked.
+  useEffect(() => {
+    setPage(1);
+    setSelected(new Set());
+  }, [view, category, month, q]);
 
   if (!ready) return null;
   if (!allowed) {
@@ -136,11 +121,49 @@ function BankMatchContent() {
       <Panel>
         <EmptyState
           title="You don't have access to this"
-          description="Bank Match shows invoice amounts and records payments, so you need Payments and Invoices access."
+          description="Bank Match shows invoice amounts, so you need Payments and Invoices access."
         />
       </Panel>
     );
   }
+
+  const all = data?.lines ?? [];
+  const categories = data?.categories ?? [];
+  const invoiceOf = new Map((data?.invoices ?? []).map((i) => [i.id, i]));
+  const months = [...new Set(all.map((l) => l.date.slice(0, 7)))].sort().reverse();
+  const inMonth = month === "all" ? all : all.filter((l) => l.date.startsWith(month));
+  const moneyIn = inMonth.filter((l) => l.amount > 0);
+  const moneyOut = inMonth.filter((l) => l.amount < 0);
+  const matched = moneyIn.filter((l) => l.matched);
+  const unmatched = moneyIn.filter((l) => !l.matched);
+  const needle = q.trim().toLowerCase();
+  const filtered = (
+    view === "matched"
+      ? matched
+      : view === "unmatched"
+        ? unmatched
+        : view === "out"
+          ? moneyOut
+          : inMonth
+  ).filter(
+    (l) =>
+      (category === "all" || (l.categoryId ?? "none") === category) &&
+      (!needle || l.description.toLowerCase().includes(needle)),
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const rows = filtered.slice(
+    (Math.min(page, pages) - 1) * PAGE_SIZE,
+    Math.min(page, pages) * PAGE_SIZE,
+  );
+  const totals = [...categories, { id: "none", name: "Uncategorised" }].map((c) => {
+    const own = inMonth.filter((l) => (l.categoryId ?? "none") === c.id);
+    return {
+      ...c,
+      count: own.length,
+      in: sum(own.filter((l) => l.amount > 0)),
+      out: -sum(own.filter((l) => l.amount < 0)),
+    };
+  });
 
   async function run<T>(fn: () => Promise<T>, fallback: string): Promise<T | null> {
     if (busy) return null;
@@ -163,7 +186,7 @@ function BankMatchContent() {
         return;
       }
       if (parsed.lines.length === 0) {
-        setProblems({ file: file.name, list: ["No money-in payments were found in this file."] });
+        setProblems({ file: file.name, list: ["No transactions were found in this file."] });
         return;
       }
       if (/\.(pdf|docx)$/i.test(file.name)) {
@@ -186,50 +209,49 @@ function BankMatchContent() {
       }),
     );
     toast.success(
-      `${res.added} new payment${res.added === 1 ? "" : "s"} added${res.alreadyThere ? `, ${res.alreadyThere} already uploaded before` : ""}. Money going out (${parsed.skippedOut}) was skipped.`,
+      `${res.added} new line${res.added === 1 ? "" : "s"} added${res.alreadyThere ? `, ${res.alreadyThere} already there` : ""}.`,
     );
-    setFilter("all");
-    setPage(1);
     await refresh();
     setPendingStatement(null);
   }
 
-  async function confirm(line: BankLine, invoiceId: string, recordAnyway: boolean) {
-    await run(async () => {
-      const r = await unwrap(confirmLine({ data: { lineId: line.id, invoiceId, recordAnyway } }));
-      if (!r.ok) {
-        toast.error(r.reason);
-        if (!r.needsTick) await refresh();
-        return;
-      }
-      toast.success("Payment recorded.");
+  const assign = (lineIds: string[], categoryId: string) =>
+    run(async () => {
+      await unwrap(
+        categorise({ data: { lineIds, categoryId: categoryId === "none" ? null : categoryId } }),
+      );
+      setSelected(new Set());
+      await refresh();
+    }, "The category could not be saved.");
+
+  const addCategory = () =>
+    run(async () => {
+      const name = newName.trim();
+      if (!name) return;
+      await unwrap(createCategory({ data: { name } }));
+      setNewName("");
+      await refresh();
+    }, "The category could not be created.");
+
+  const choose = (lineId: string, invoiceId: string | null) =>
+    run(async () => {
+      await unwrap(chooseInvoice({ data: { lineId, invoiceId } }));
       setChoosing(null);
-      await refreshAll();
-    }, "The payment could not be recorded.");
-  }
+      await refresh();
+    }, "The choice could not be saved.");
 
-  async function confirmAll() {
-    setBulkOpen(false);
-    await run(async () => {
-      const ids = (
-        await unwrap(listBank({ data: { filter: "matched", search: "", page: 1, pageSize: 100 } }))
-      ).rows.map((r) => r.id);
-      if (ids.length === 0) return;
-      const res = await unwrap(confirmMatched({ data: { lineIds: ids } }));
-      if (res.skipped.length > 0) {
-        toast.warning(
-          `${res.confirmed} recorded. ${res.skipped.length} left for you to check: ${res.skipped[0]!.reason}`,
-        );
-      } else toast.success(`${res.confirmed} payment${res.confirmed === 1 ? "" : "s"} recorded.`);
-      await refreshAll();
-    }, "The payments could not be recorded.");
-  }
-
-  const matchedN = counts?.matched ?? 0;
-  const pick = (s: BankFilter) => {
-    setFilter(filter === s ? "all" : s);
-    setPage(1);
-  };
+  const toggleView = (v: View) => setView(view === v ? "all" : v);
+  const allTicked = rows.length > 0 && rows.every((l) => selected.has(l.id));
+  const options = (
+    <>
+      <option value="none">Uncategorised</option>
+      {categories.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </>
+  );
 
   return (
     <div className="space-y-5">
@@ -258,21 +280,13 @@ function BankMatchContent() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">Bank Match</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Upload your bank statement (CSV, Excel, typed PDF or Word table). Photos and scans will
-            be supported in the AI step. Payments you received are matched to your open invoices,
-            and recorded as a payment only when you confirm.
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Upload your bank statement to check which payments match your invoices and to sort every
+            transaction into your own categories. Nothing changes in invoices or payments.
           </p>
         </div>
         {canWrite ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              disabled={busy || matchedN === 0}
-              onClick={() => setBulkOpen(true)}
-            >
-              <Check className="size-4" /> Confirm all matched{matchedN ? ` (${matchedN})` : ""}
-            </Button>
             <Button variant="outline" asChild>
               <a href="/samples/ess-bank-statement-sample.xlsx" download>
                 <Download className="size-4" /> ESS sample format
@@ -302,44 +316,138 @@ function BankMatchContent() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard
-          label="Payments waiting"
-          value={formatMoney(data?.waitingTotal ?? 0)}
-          sublabel="Not yet recorded or ignored"
+          label="Money in"
+          value={formatMoney(sum(moneyIn))}
+          sublabel={`${moneyIn.length} transactions`}
         />
         <SummaryCard
-          label="Matched"
-          value={String(matchedN)}
-          sublabel="Ready to confirm"
+          label="Money out"
+          value={formatMoney(-sum(moneyOut))}
+          sublabel={`${moneyOut.length} transactions`}
+          tone="danger"
+          active={view === "out"}
+          onClick={() => toggleView("out")}
+        />
+        <SummaryCard
+          label="Matched to invoices"
+          value={formatMoney(sum(matched))}
+          sublabel={`${matched.length} payments`}
           icon={CheckCircle2}
           tone="success"
-          active={filter === "matched"}
-          onClick={() => pick("matched")}
+          active={view === "matched"}
+          onClick={() => toggleView("matched")}
         />
         <SummaryCard
-          label="Need a look"
-          value={String(counts?.review ?? 0)}
-          sublabel="Pick the right invoice"
+          label="Not matched"
+          value={formatMoney(sum(unmatched))}
+          sublabel={`${unmatched.length} payments to check`}
           icon={AlertTriangle}
-          tone={counts?.review ? "warning" : "success"}
-          active={filter === "review"}
-          onClick={() => pick("review")}
-        />
-        <SummaryCard
-          label="No match"
-          value={String(counts?.none ?? 0)}
-          sublabel="Choose or ignore"
-          tone={counts?.none ? "danger" : "success"}
-          active={filter === "none"}
-          onClick={() => pick("none")}
+          tone="warning"
+          active={view === "unmatched"}
+          onClick={() => toggleView("unmatched")}
         />
       </div>
 
       <Panel>
         <PanelHeader
+          title="Categories"
+          description="Totals update as you sort transactions. Press one to see its lines."
+        />
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+          {totals.map((c) => (
+            <span
+              key={c.id}
+              className={`inline-flex items-center rounded-lg border text-[12px] ${category === c.id ? "border-primary bg-info-soft" : "border-border"}`}
+            >
+              <button
+                type="button"
+                aria-pressed={category === c.id}
+                onClick={() => setCategory(category === c.id ? "all" : c.id)}
+                className="px-3 py-1.5 text-left text-foreground"
+              >
+                <span className="block font-medium">
+                  {c.name} <span className="text-muted-foreground">({c.count})</span>
+                </span>
+                <span className="num block text-muted-foreground">
+                  Out {formatMoney(c.out)}
+                  {c.in > 0 ? `, in ${formatMoney(c.in)}` : ""}
+                </span>
+              </button>
+              {c.id !== "none" && can("payments", "delete") ? (
+                <button
+                  type="button"
+                  aria-label={`Delete category ${c.name}`}
+                  disabled={busy}
+                  className="self-stretch px-2 text-muted-foreground hover:text-destructive"
+                  onClick={() => {
+                    if (!window.confirm(`Delete "${c.name}"? Its lines become uncategorised.`))
+                      return;
+                    setCategory("all");
+                    void run(async () => {
+                      await unwrap(deleteCategory({ data: { id: c.id } }));
+                      await refresh();
+                    }, "The category could not be deleted.");
+                  }}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              ) : null}
+            </span>
+          ))}
+          {canWrite ? (
+            <span className="flex items-center gap-2">
+              <Input
+                value={newName}
+                maxLength={40}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void addCategory()}
+                placeholder="New category, e.g. HMRC"
+                aria-label="New category name"
+                className="h-9 w-52"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || !newName.trim()}
+                onClick={() => void addCategory()}
+              >
+                Add category
+              </Button>
+            </span>
+          ) : null}
+        </div>
+      </Panel>
+
+      <Panel>
+        <PanelHeader
           title="Bank lines"
-          description={`${total} shown. Recorded ${counts?.confirmed ?? 0}, ignored ${counts?.ignored ?? 0}.`}
+          description={`${filtered.length} shown`}
           actions={
             <FilterBar inline>
+              <select
+                className={SELECT}
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+                aria-label="Month"
+              >
+                <option value="all">All months</option>
+                {months.map((m) => (
+                  <option key={m} value={m}>
+                    {monthShort(m)}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={SELECT}
+                value={view}
+                onChange={(e) => setView(e.target.value as View)}
+                aria-label="Match status"
+              >
+                <option value="all">All lines</option>
+                <option value="matched">Matched</option>
+                <option value="unmatched">Not matched</option>
+                <option value="out">Money out</option>
+              </select>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
                 <Input
@@ -349,36 +457,43 @@ function BankMatchContent() {
                   className="h-9 w-52 pl-8"
                 />
               </div>
-              {(["confirmed", "ignored"] as const).map((s) => (
-                <Button
-                  key={s}
-                  size="sm"
-                  variant={filter === s ? "default" : "outline"}
-                  onClick={() => pick(s)}
-                >
-                  {STATUS[s].label}
-                </Button>
-              ))}
-              {filter !== "all" || q ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setFilter("all");
-                    setQ("");
-                    setPage(1);
-                  }}
-                >
-                  Clear
-                </Button>
-              ) : null}
             </FilterBar>
           }
         />
+        {canWrite && selected.size > 0 ? (
+          <div className="flex flex-wrap items-center gap-3 border-b border-border bg-info-soft px-4 py-2 text-[13px] text-foreground">
+            <span>{selected.size} selected</span>
+            <select
+              className={SELECT}
+              value=""
+              disabled={busy}
+              aria-label="Set category for selected lines"
+              onChange={(e) => e.target.value && void assign([...selected], e.target.value)}
+            >
+              <option value="">Set category…</option>
+              {options}
+            </select>
+            {filtered.length > selected.size && filtered.length <= 1000 ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setSelected(new Set(filtered.map((l) => l.id)))}
+              >
+                Select all {filtered.length}
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+          </div>
+        ) : null}
         {listQ.isError ? (
           <EmptyState
             title="The bank lines could not be loaded"
-            description={errorMessage(listQ.error, "Try again in a moment.")}
+            description={errorMessage(
+              listQ.error,
+              "Check that bank-categories-migration.sql has been run.",
+            )}
           />
         ) : rows.length === 0 ? (
           <EmptyState
@@ -387,114 +502,127 @@ function BankMatchContent() {
           />
         ) : (
           <TableWrap>
-            <Table className="min-w-[980px]">
+            <Table className="min-w-[1080px]">
               <THead>
                 <TR>
+                  {canWrite ? (
+                    <TH>
+                      <input
+                        type="checkbox"
+                        aria-label="Select this page"
+                        checked={allTicked}
+                        onChange={() =>
+                          setSelected(new Set(allTicked ? [] : rows.map((l) => l.id)))
+                        }
+                      />
+                    </TH>
+                  ) : null}
                   <TH>Date</TH>
                   <TH>Bank text</TH>
                   <TH align="right">Amount</TH>
-                  <TH>Matched to</TH>
-                  <TH>Status</TH>
-                  <TH align="right">Action</TH>
+                  <TH>Invoice</TH>
+                  <TH>Match</TH>
+                  <TH>Category</TH>
                 </TR>
               </THead>
               <TBody>
                 {rows.map((l) => {
-                  const inv = l.invoiceId ? data?.labels[l.invoiceId] : undefined;
-                  const s = STATUS[l.status];
+                  const inv = l.invoiceId ? invoiceOf.get(l.invoiceId) : undefined;
                   return (
                     <TR key={l.id}>
-                      <TD>{formatDate(l.date)}</TD>
+                      {canWrite ? (
+                        <TD>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${l.description}, ${formatMoney(l.amount)}`}
+                            checked={selected.has(l.id)}
+                            onChange={() => {
+                              const next = new Set(selected);
+                              if (!next.delete(l.id)) next.add(l.id);
+                              setSelected(next);
+                            }}
+                          />
+                        </TD>
+                      ) : null}
+                      <TD className="whitespace-nowrap">{formatDate(l.date)}</TD>
                       <TD className="max-w-[260px]">
                         <span className="line-clamp-2 font-medium">{l.description}</span>
                       </TD>
                       <TD align="right" mono>
                         {formatMoney(l.amount)}
                       </TD>
-                      <TD className="max-w-[300px]">
+                      <TD className="max-w-[320px]">
                         {inv ? (
-                          <>
-                            <span className="font-medium">
-                              {inv.number}, {inv.client}
-                            </span>
-                            <span className="block text-xs text-muted-foreground">{l.reason}</span>
-                          </>
+                          <span className="block font-medium">
+                            {inv.number}, {inv.client}
+                          </span>
+                        ) : null}
+                        <span className="block text-xs text-muted-foreground">{l.reason}</span>
+                        {canWrite && l.amount > 0 ? (
+                          <span className="mt-1 flex gap-3 text-xs">
+                            {l.recorded ? (
+                              can("payments", "delete") ? (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  className="text-primary hover:underline"
+                                  onClick={() =>
+                                    void run(async () => {
+                                      await unwrap(undoBankLine({ data: { lineId: l.id } }));
+                                      toast.success("The recorded payment was removed.");
+                                      await Promise.all([
+                                        refresh(),
+                                        qc.invalidateQueries({ queryKey: ["invoices"] }),
+                                        qc.invalidateQueries({ queryKey: ["payments"] }),
+                                      ]);
+                                    }, "This could not be undone.")
+                                  }
+                                >
+                                  Undo payment
+                                </button>
+                              ) : null
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="text-primary hover:underline"
+                                  onClick={() => setChoosing(l)}
+                                >
+                                  {l.matched ? "Change" : "Choose invoice"}
+                                </button>
+                                {l.reason === "Chosen by you." ? (
+                                  <button
+                                    type="button"
+                                    className="text-primary hover:underline"
+                                    onClick={() => void choose(l.id, null)}
+                                  >
+                                    Remove
+                                  </button>
+                                ) : null}
+                              </>
+                            )}
+                          </span>
+                        ) : null}
+                      </TD>
+                      <TD>
+                        {l.amount > 0 ? (
+                          <Pill tone={l.matched ? "good" : "warn"}>
+                            {l.matched ? "Matched" : "Not matched"}
+                          </Pill>
                         ) : (
-                          <span className="text-xs text-muted-foreground">{l.reason}</span>
+                          <Pill tone="mute">Money out</Pill>
                         )}
                       </TD>
                       <TD>
-                        <Pill tone={s.tone}>{s.label}</Pill>
-                      </TD>
-                      <TD align="right">
-                        {canWrite ? (
-                          <div className="flex justify-end gap-2">
-                            {l.status === "matched" ? (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={busy}
-                                  onClick={() => setChoosing(l)}
-                                >
-                                  Change
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  disabled={busy || !l.invoiceId}
-                                  onClick={() => confirm(l, l.invoiceId!, false)}
-                                >
-                                  Confirm
-                                </Button>
-                              </>
-                            ) : null}
-                            {l.status === "review" ? (
-                              <Button size="sm" disabled={busy} onClick={() => setChoosing(l)}>
-                                Choose invoice
-                              </Button>
-                            ) : null}
-                            {l.status === "none" ? (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    run(async () => {
-                                      await unwrap(ignoreBankLine({ data: { lineId: l.id } }));
-                                      await refresh();
-                                    }, "The line could not be ignored.")
-                                  }
-                                >
-                                  Ignore
-                                </Button>
-                                <Button size="sm" disabled={busy} onClick={() => setChoosing(l)}>
-                                  Choose invoice
-                                </Button>
-                              </>
-                            ) : null}
-                            {l.status === "confirmed" || l.status === "ignored" ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={busy}
-                                onClick={() =>
-                                  run(async () => {
-                                    await unwrap(undoBankLine({ data: { lineId: l.id } }));
-                                    toast.success(
-                                      l.status === "confirmed"
-                                        ? "Payment removed. The line is waiting again."
-                                        : "The line is waiting again.",
-                                    );
-                                    await refreshAll();
-                                  }, "This could not be undone.")
-                                }
-                              >
-                                Undo
-                              </Button>
-                            ) : null}
-                          </div>
-                        ) : null}
+                        <select
+                          className={`${SELECT} w-40`}
+                          value={l.categoryId ?? "none"}
+                          disabled={!canWrite || busy}
+                          aria-label={`Category, ${l.description}`}
+                          onChange={(e) => void assign([l.id], e.target.value)}
+                        >
+                          {options}
+                        </select>
                       </TD>
                     </TR>
                   );
@@ -503,10 +631,10 @@ function BankMatchContent() {
             </Table>
           </TableWrap>
         )}
-        {total > PAGE_SIZE ? (
+        {filtered.length > PAGE_SIZE ? (
           <div className="flex items-center justify-between border-t border-border px-4 py-3 text-[13px] text-muted-foreground">
             <span>
-              Page {page} of {pages}
+              Page {Math.min(page, pages)} of {pages}
             </span>
             <div className="flex gap-2">
               <Button
@@ -539,7 +667,7 @@ function BankMatchContent() {
                 <TR>
                   <TH>File</TH>
                   <TH>Uploaded</TH>
-                  <TH align="right">Payments in</TH>
+                  <TH align="right">Lines</TH>
                   <TH align="right">Recorded</TH>
                   <TH align="right">Action</TH>
                 </TR>
@@ -583,10 +711,12 @@ function BankMatchContent() {
       ) : null}
 
       <MatchDialog
+        key={choosing?.id ?? "closed"}
         line={choosing}
+        invoices={data?.invoices ?? []}
         busy={busy}
         onClose={() => setChoosing(null)}
-        onChoose={(id, inv, any) => choosing && confirm(choosing, inv, any)}
+        onChoose={(invoiceId) => choosing && void choose(choosing.id, invoiceId)}
       />
 
       <Dialog open={problems !== null} onOpenChange={(o) => (o ? undefined : setProblems(null))}>
@@ -609,31 +739,11 @@ function BankMatchContent() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              Record {matchedN} matched payment{matchedN === 1 ? "" : "s"}?
-            </DialogTitle>
-            <DialogDescription>
-              Each one becomes a Bank Transfer payment on its invoice. The server checks every line
-              again first, and leaves out any that is no longer a sure match.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setBulkOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={confirmAll}>Record payments</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(o) => (o ? undefined : setDeleting(null))}
         title="Delete this upload?"
-        description={`${deleting?.name ?? ""}: its waiting and ignored lines are removed. You can upload the file again later.`}
+        description={`${deleting?.name ?? ""}: its lines, with their categories, are removed. You can upload the file again later.`}
         confirmLabel="Delete"
         onConfirm={() => {
           const d = deleting;

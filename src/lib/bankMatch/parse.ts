@@ -8,7 +8,7 @@
  *   money out       Debit Amount, Paid out, Money out, Debit ...
  *   or one signed   Amount, Amount (GBP), Value  (positive = money in)
  *   bank text       Description, Details, Reference, Memo, Counter Party, Name, Type ... (all joined)
- * Only money IN is kept. Dates are read the UK way (day first). Nothing is guessed: if a row with
+ * Money in is kept as a positive amount, money out as a negative one. Dates are read the UK way (day first). Nothing is guessed: if a row with
  * money has a date or amount that cannot be read, the WHOLE file is refused with the row number,
  * so a payment is never silently dropped.
  */
@@ -182,7 +182,7 @@ export function parseBankMatrix(m: Matrix): {
   const { cols } = head;
   const lines: ParsedLine[] = [];
   const problems: string[] = [];
-  let skippedOut = 0;
+  const skippedOut = 0; // money out is kept now
   for (let r = head.row + 1; r < m.length; r++) {
     const row = m[r] ?? [];
     if (row.every((c) => c === null || String(c).trim() === "")) continue;
@@ -204,11 +204,12 @@ export function parseBankMatrix(m: Matrix): {
     }
     const isIn = (credit ?? 0) > 0 || (signed ?? 0) > 0;
     const isOut = (debit ?? 0) !== 0 || (credit ?? 0) < 0 || (signed ?? 0) < 0;
-    const amount = isIn ? (credit && credit > 0 ? credit : signed!) : 0;
-    if (!isIn) {
-      if (isOut) skippedOut++;
-      continue; // no money in this row (balance rows, headings, zero lines)
-    }
+    if (!isIn && !isOut) continue; // balance rows, headings, zero lines
+    const amount = isIn
+      ? credit && credit > 0
+        ? credit
+        : signed!
+      : -Math.abs(debit || (credit ?? 0) || signed || 0);
     const date = parseUkDate(row[cols.date] ?? null);
     if (!date) {
       problems.push(
@@ -227,7 +228,7 @@ export function parseBankMatrix(m: Matrix): {
   }
   if (lines.length > MAX_BANK_LINES) {
     problems.push(
-      `This file has more than ${MAX_BANK_LINES} payments in. Split it by month and upload each part.`,
+      `This file has more than ${MAX_BANK_LINES} transactions. Split it by month and upload each part.`,
     );
   }
   return { lines, skippedOut, problems };

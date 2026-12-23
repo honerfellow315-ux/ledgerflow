@@ -26,6 +26,7 @@ import {
   setHolidayBalance,
   setHolidayPaid,
   setHolidayRate,
+  setHolidaySettled,
 } from "@/lib/actions/holidaySheet";
 import { exportHolidayWorkbook } from "@/lib/holiday/excel";
 import {
@@ -65,7 +66,8 @@ function HolidaySheetPage() {
 const hours = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2 });
 const joinText = (iso: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+  // Older imports stored the date as typed: show it as the Payroll page does.
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 };
 
 const STATUS_STYLE: Record<string, string> = {
@@ -96,10 +98,13 @@ function HoursCell({
   label = "Balance hours",
   title,
   manual,
+  boxed,
 }: {
   label?: string;
   title?: string | undefined;
   manual?: boolean | undefined;
+  /** Always show the box, so the cell is clearly editable. */
+  boxed?: boolean;
   value: number | undefined;
   disabled: boolean;
   onSave: (value: number | null) => void;
@@ -137,7 +142,7 @@ function HoursCell({
           (e.target as HTMLInputElement).blur();
         }
       }}
-      className={`num h-8 w-20 min-w-0 rounded-sm border border-transparent px-2 text-right text-[12px] text-foreground hover:border-border focus:border-ring focus:bg-surface focus:outline-hidden disabled:cursor-default ${manual ? "bg-info-soft" : "bg-transparent"}`}
+      className={`num h-8 w-20 min-w-0 rounded-sm border px-2 text-right text-[12px] text-foreground hover:border-border focus:border-ring focus:bg-surface focus:outline-hidden disabled:cursor-default ${boxed && !disabled ? "border-border" : "border-transparent"} ${manual ? "bg-info-soft" : "bg-transparent"}`}
     />
   );
 }
@@ -259,6 +264,16 @@ function HolidaySheetContent() {
       await unwrap(setHolidayRate({ data: { staffId: row.staffId, rate: value } }));
     } catch (err) {
       toast.error(errorMessage(err, "Could not save the rate."));
+    }
+    await qc.invalidateQueries({ queryKey: ["holidaySheet"] });
+  }
+
+  async function saveSettled(row: HolidayRow, settled: boolean) {
+    try {
+      await unwrap(setHolidaySettled({ data: { staffId: row.staffId, year, settled } }));
+      toast.success(settled ? `${row.name} marked as paid.` : `Paid mark removed for ${row.name}.`);
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not save. Has holiday-settled-migration.sql been run?"));
     }
     await qc.invalidateQueries({ queryKey: ["holidaySheet"] });
   }
@@ -447,6 +462,7 @@ function HolidaySheetContent() {
                     <>
                       <TH align="right">Latest Balance (Pending)</TH>
                       <TH>Last Entry Month</TH>
+                      <TH>Holiday Status</TH>
                     </>
                   ) : (
                     <>
@@ -454,7 +470,7 @@ function HolidaySheetContent() {
                       <TH align="right">Taken</TH>
                       <TH align="right">Pending</TH>
                       <TH align="right">Holiday Paid</TH>
-                      <TH>Status</TH>
+                      <TH>Holiday Status</TH>
                     </>
                   )}
                 </TR>
@@ -477,6 +493,7 @@ function HolidaySheetContent() {
                           value={r.rate || undefined}
                           label={`Hourly rate, ${r.name}`}
                           manual={r.manualRate}
+                          boxed
                           disabled={!canEdit}
                           onSave={(v) => void saveRate(r, v)}
                         />
@@ -529,11 +546,25 @@ function HolidaySheetContent() {
                           <TD mono align="right">
                             £{hours(t.paidAmount)}
                           </TD>
-                          <TD>
-                            <Pill text={t.state} styles={STATE_STYLE} />
-                          </TD>
                         </>
                       )}
+                      <TD>
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <Pill text={t.state} styles={STATE_STYLE} />
+                          {canEdit &&
+                          (r.settled || t.state !== "Paid") &&
+                          t.state !== "No holiday" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 px-2 text-[11px]"
+                              onClick={() => void saveSettled(r, !r.settled)}
+                            >
+                              {r.settled ? "Undo" : "Mark paid"}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TD>
                     </TR>
                   );
                 })}

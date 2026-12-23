@@ -9,7 +9,7 @@ const safe = (v: string) => (/^[=+\-@]/.test(v) ? `'${v}` : v);
 
 const dateOf = (iso: string): Date | string => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : "";
+  return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : iso;
 };
 
 export async function exportHolidayWorkbook(
