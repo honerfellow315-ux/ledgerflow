@@ -1042,3 +1042,12 @@ export const hoursNiMonths = pgTable("hours_ni_months", {
   data: jsonb("data").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Hourly rate typed on the Holiday Sheet; payroll rates are not touched. */
+export const holidayRates = pgTable("holiday_rates", {
+  staffId: text("staff_id")
+    .primaryKey()
+    .references(() => payrollStaff.id, { onDelete: "cascade" }),
+  rate: numeric("rate", { precision: 10, scale: 2, mode: "number" }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

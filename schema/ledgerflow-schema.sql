@@ -641,3 +641,9 @@ CREATE TABLE IF NOT EXISTS holiday_paid_entries (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (staff_id, company_id, month)
 );
+
+CREATE TABLE IF NOT EXISTS holiday_rates (
+  staff_id   text PRIMARY KEY REFERENCES payroll_staff(id) ON DELETE CASCADE,
+  rate       numeric(10,2) NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

@@ -21,7 +21,12 @@ import {
 } from "@/components/ui/select";
 import { unwrap } from "@/lib/unwrap";
 import { errorMessage } from "@/lib/payroll/queries";
-import { getHolidaySheet, setHolidayBalance, setHolidayPaid } from "@/lib/actions/holidaySheet";
+import {
+  getHolidaySheet,
+  setHolidayBalance,
+  setHolidayPaid,
+  setHolidayRate,
+} from "@/lib/actions/holidaySheet";
 import { exportHolidayWorkbook } from "@/lib/holiday/excel";
 import {
   financialYearMonths,
@@ -111,7 +116,7 @@ function HoursCell({
     }
     const n = Number(text.replace(/,/g, ""));
     if (!Number.isFinite(n)) {
-      toast.error("Enter hours as a number.");
+      toast.error("Enter a number.");
       return;
     }
     if (round2(n) !== value) onSave(round2(n));
@@ -151,6 +156,8 @@ function HolidaySheetContent() {
   const [month, setMonth] = useState("all");
   /** "all", "inactive" (everything except Active) or one guard status */
   const [status, setStatus] = useState("all");
+  /** "all" or one holiday status (Paid / Pending / Overpaid / No holiday) */
+  const [holidayState, setHolidayState] = useState("all");
   const canEdit = can("payroll", "edit");
 
   const company = companyId === "all" ? undefined : companyId;
@@ -177,6 +184,7 @@ function HolidaySheetContent() {
     return data.rows.filter((r) => {
       if (status === "inactive" ? r.status === "Active" : status !== "all" && r.status !== status)
         return false;
+      if (holidayState !== "all" && totalsOf(r, yearMonths).state !== holidayState) return false;
       if (!showAll && !hasData(r)) return false;
       if (
         month !== "all" &&
@@ -192,20 +200,20 @@ function HolidaySheetContent() {
         r.ni.toLowerCase().replace(/\s/g, "").includes(needle.replace(/\s/g, ""))
       );
     });
-  }, [data.rows, query, showAll, month, status]);
+  }, [data.rows, query, showAll, month, status, holidayState, yearMonths]);
 
   const summary = useMemo(() => {
     let taken = 0;
     let pending = 0;
     let amount = 0;
     for (const r of rows) {
-      const t = totalsOf(r, shownMonths);
+      const t = totalsOf(r, shownMonths, yearMonths);
       taken += t.taken;
-      pending += t.pending;
+      pending += Math.max(0, t.pending);
       amount += t.paidAmount;
     }
     return { taken: round2(taken), pending: round2(pending), amount: round2(amount) };
-  }, [rows, shownMonths]);
+  }, [rows, shownMonths, yearMonths]);
 
   async function saveBalance(row: HolidayRow, month: string, value: number | null) {
     const before = qc.getQueryData<HolidaySheetData>(key);
@@ -243,6 +251,15 @@ function HolidaySheetContent() {
       toast.error(errorMessage(err, "Could not save the paid hours."));
     }
     // Reload: clearing a cell brings the payroll figure back.
+    await qc.invalidateQueries({ queryKey: ["holidaySheet"] });
+  }
+
+  async function saveRate(row: HolidayRow, value: number | null) {
+    try {
+      await unwrap(setHolidayRate({ data: { staffId: row.staffId, rate: value } }));
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not save the rate."));
+    }
     await qc.invalidateQueries({ queryKey: ["holidaySheet"] });
   }
 
@@ -287,6 +304,7 @@ function HolidaySheetContent() {
                       void exportHolidayWorkbook(
                         { ...data, months: shownMonths, rows },
                         companyName,
+                        yearMonths,
                       ),
                     disabled: rows.length === 0,
                   },
@@ -369,6 +387,19 @@ function HolidaySheetContent() {
               <SelectItem value="Terminated">Terminated</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={holidayState} onValueChange={setHolidayState}>
+            <SelectTrigger className="h-8 w-44 text-[13px]" aria-label="Filter by holiday status">
+              <SelectValue placeholder="Holiday status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All holiday statuses</SelectItem>
+              {Object.keys(STATE_STYLE).map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -430,7 +461,7 @@ function HolidaySheetContent() {
               </THead>
               <TBody>
                 {rows.map((r) => {
-                  const t = totalsOf(r, shownMonths);
+                  const t = totalsOf(r, shownMonths, yearMonths);
                   return (
                     <TR key={r.staffId}>
                       <TD className="font-medium">{r.name}</TD>
@@ -442,7 +473,13 @@ function HolidaySheetContent() {
                       <TD>{joinText(r.joinDate)}</TD>
                       {tab === "entry" ? <TD>{monthLong(r.uniformMonth)}</TD> : null}
                       <TD mono align="right">
-                        {r.rate ? r.rate.toFixed(2) : ""}
+                        <HoursCell
+                          value={r.rate || undefined}
+                          label={`Hourly rate, ${r.name}`}
+                          manual={r.manualRate}
+                          disabled={!canEdit}
+                          onSave={(v) => void saveRate(r, v)}
+                        />
                       </TD>
                       {shownMonths.map((m) =>
                         tab === "entry" ? (
@@ -474,7 +511,7 @@ function HolidaySheetContent() {
                       {tab === "entry" ? (
                         <>
                           <TD mono align="right">
-                            {t.lastEntryMonth ? hours(t.latestBalance) : ""}
+                            {t.lastEntryMonth ? hours(t.pending) : ""}
                           </TD>
                           <TD>{t.lastEntryMonth ? monthShort(t.lastEntryMonth) : ""}</TD>
                         </>

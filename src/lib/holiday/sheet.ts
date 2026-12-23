@@ -14,6 +14,8 @@ export interface HolidayRow {
   /** Latest month (yyyy-mm) in which a uniform cost was paid, or "" */
   uniformMonth: string;
   rate: number;
+  /** True when the rate was typed on this sheet. */
+  manualRate: boolean;
   /** Names of the payroll companies this guard belongs to (only the selected one when filtered). */
   companies: string[];
   /** Company a typed paid figure is saved to; "" when the guard is in several (pick one first). */
@@ -101,23 +103,35 @@ export interface HolidayTotals {
   state: string;
 }
 
-export function totalsOf(row: HolidayRow, months: string[]): HolidayTotals {
+/**
+ * The typed balance is the holiday DUE for the year, so whatever has been paid in that year
+ * (any month) comes off it. `months` are the months on screen (Taken, Holiday Paid);
+ * Total, Pending and Status always look at the whole year (`yearMonths`), so a month filter
+ * cannot turn a paid guard back into a pending one.
+ */
+export function totalsOf(
+  row: HolidayRow,
+  months: string[],
+  yearMonths: string[] = months,
+): HolidayTotals {
   let lastEntryMonth = "";
   let latestBalance = 0;
-  let taken = 0;
-  for (const m of months) {
+  let paidInYear = 0;
+  for (const m of yearMonths) {
     const b = row.balances[m];
     if (b !== undefined) {
       lastEntryMonth = m;
       latestBalance = b;
     }
-    taken += row.paid[m] ?? 0;
+    paidInYear += row.paid[m] ?? 0;
   }
-  taken = round2(taken);
-  const total = round2(taken + latestBalance);
-  const pending = round2(total - taken);
+  paidInYear = round2(paidInYear);
+  const taken = round2(months.reduce((sum, m) => sum + (row.paid[m] ?? 0), 0));
+  // No balance (or 0) typed: nothing is owed, the total is simply what was paid.
+  const total = round2(latestBalance > 0 ? latestBalance : paidInYear + latestBalance);
+  const pending = round2(total - paidInYear);
   const state =
-    total === 0 && taken === 0
+    total === 0 && paidInYear === 0
       ? "No holiday"
       : pending === 0
         ? "Paid"

@@ -15,6 +15,7 @@ const dateOf = (iso: string): Date | string => {
 export async function exportHolidayWorkbook(
   data: HolidaySheetData,
   companyName = "",
+  yearMonths: string[] = data.months,
 ): Promise<void> {
   if (typeof window === "undefined") return;
   const ExcelJS = (await import("exceljs")).default;
@@ -47,7 +48,7 @@ export async function exportHolidayWorkbook(
     "Last Entry Month",
   ]);
   for (const r of data.rows) {
-    const t = totalsOf(r, data.months);
+    const t = totalsOf(r, data.months, yearMonths);
     const row = entry.addRow([
       safe(r.name),
       safe(r.companies.join(", ")),
@@ -57,7 +58,7 @@ export async function exportHolidayWorkbook(
       monthLong(r.uniformMonth),
       r.rate || null,
       ...data.months.map((m) => r.balances[m] ?? null),
-      t.lastEntryMonth ? t.latestBalance : null,
+      t.lastEntryMonth ? t.pending : null,
       t.lastEntryMonth ? monthShort(t.lastEntryMonth) : "",
     ]);
     row.getCell(5).numFmt = "dd/mm/yyyy";
@@ -93,7 +94,7 @@ export async function exportHolidayWorkbook(
     "Status",
   ]);
   for (const r of data.rows) {
-    const t = totalsOf(r, data.months);
+    const t = totalsOf(r, data.months, yearMonths);
     const row = paid.addRow([
       safe(r.name),
       safe(r.companies.join(", ")),

@@ -5,6 +5,7 @@ import { db } from "../server/db";
 import {
   holidayBalances,
   holidayPaidEntries,
+  holidayRates,
   payrollCompanies,
   payrollCompanyStaff,
   payrollLines,
@@ -92,11 +93,12 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
           companyId: payrollCompanyStaff.companyId,
           contractStatus: payrollCompanyStaff.contractStatus,
           rate: payrollCompanyStaff.rate,
+          active: payrollCompanyStaff.active,
+          start: payrollCompanyStaff.startDate,
         })
         .from(payrollCompanyStaff)
         .where(
           and(
-            eq(payrollCompanyStaff.active, true),
             scopeSql(scope, payrollCompanyStaff.companyId),
             only ? eq(payrollCompanyStaff.companyId, only) : undefined,
           ),
@@ -118,11 +120,15 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
         ),
     ]);
 
-    const staffIds = [...new Set([...perMonth, ...linkRows, ...entryRows].map((r) => r.staffId))];
+    // Ended links are only read for their start date.
+    const activeLinks = linkRows.filter((l) => l.active);
+    const staffIds = [
+      ...new Set([...perMonth, ...activeLinks, ...entryRows].map((r) => r.staffId)),
+    ];
     const companyList = companies.map((c) => ({ id: c.id, name: c.name }));
     if (staffIds.length === 0) return { year: data.year, months, companies: companyList, rows: [] };
 
-    const [staffRows, balanceRows] = await Promise.all([
+    const [staffRows, balanceRows, rateRows] = await Promise.all([
       db
         .select({
           id: payrollStaff.id,
@@ -147,7 +153,17 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
             between(holidayBalances.month, months[0]!, months[11]!),
           ),
         ),
+      db
+        .select({ staffId: holidayRates.staffId, rate: holidayRates.rate })
+        .from(holidayRates)
+        .where(inArray(holidayRates.staffId, staffIds))
+        // The sheet must still open if the holiday_rates SQL has not been run yet.
+        .catch((err: unknown) => {
+          console.error("holiday_rates could not be read", err);
+          return [];
+        }),
     ]);
+    const typedRates = new Map(rateRows.map((r) => [r.staffId, Number(r.rate)]));
 
     const byStaff = <T extends { staffId: string }>(list: T[]) => {
       const map = new Map<string, T[]>();
@@ -159,7 +175,8 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
       return map;
     };
     const payrollOf = byStaff(perMonth);
-    const linksOf = byStaff(linkRows);
+    const linksOf = byStaff(activeLinks);
+    const allLinksOf = byStaff(linkRows);
     const entriesOf = byStaff(entryRows);
     const balancesOf = byStaff(balanceRows);
 
@@ -185,6 +202,10 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
       }
       // No payroll line yet: use the guard's (or the company's) rate.
       if (!rate) rate = Number(links[0]?.rate ?? own[0]?.defaultRate ?? 0);
+      const typedRate = typedRates.get(s.id);
+      // Same rule as the Payroll page: the company's own start date wins over the shared one.
+      const linkStarts = (allLinksOf.get(s.id) ?? []).flatMap((l) => (l.start ? [l.start] : []));
+      const joinDate = linkStarts.sort()[0] ?? s.start ?? "";
       const manualPaid: Record<string, boolean> = {};
       for (const e of entries) {
         cells.set(`${e.month}|${e.companyId}`, Number(e.hours));
@@ -205,9 +226,10 @@ export const getHolidaySheet = createServerFn({ method: "POST" })
         name: s.name,
         ni: s.ni,
         status: overallStatus(s, links),
-        joinDate: s.start ?? "",
+        joinDate,
         uniformMonth,
-        rate,
+        rate: typedRate ?? rate,
+        manualRate: typedRate !== undefined,
         companies: own.map((c) => c.name),
         entryCompanyId: only ?? (own.length === 1 ? own[0]!.id : ""),
         paid,
@@ -315,6 +337,46 @@ export const setHolidayBalance = createServerFn({ method: "POST" })
       entityId: data.staffId,
       label: `Holiday balance — ${staff.name} (${data.month})`,
       details: data.hours === null ? "cleared" : `${data.hours} hours`,
+    });
+    return { ok: true as const };
+  });
+
+/** Saves the hourly rate typed on the Holiday Sheet; rate = null goes back to the payroll rate. */
+export const setHolidayRate = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      staffId: z.string().min(1),
+      rate: z.number().finite().min(0).max(10000).nullable(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const actor = await requirePermission("payroll", "edit");
+    const [staff] = await db
+      .select({ name: payrollStaff.name })
+      .from(payrollStaff)
+      .where(eq(payrollStaff.id, data.staffId))
+      .limit(1);
+    if (!staff) throw new Response("Staff member not found", { status: 404 });
+
+    if (data.rate === null) {
+      await db.delete(holidayRates).where(eq(holidayRates.staffId, data.staffId));
+    } else {
+      const rate = round2(data.rate);
+      await db
+        .insert(holidayRates)
+        .values({ staffId: data.staffId, rate })
+        .onConflictDoUpdate({
+          target: holidayRates.staffId,
+          set: { rate, updatedAt: sql`now()` },
+        });
+    }
+    await recordActivity({
+      actor,
+      action: "updated",
+      module: "payroll",
+      entityId: data.staffId,
+      label: `Holiday rate — ${staff.name}`,
+      details: data.rate === null ? "back to payroll rate" : `£${data.rate}`,
     });
     return { ok: true as const };
   });
