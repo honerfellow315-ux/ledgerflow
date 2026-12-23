@@ -13,7 +13,7 @@ const hrs = z.number().min(0).max(1000);
 export const getNiMonth = createServerFn({ method: "GET" })
   .validator(z.object({ month }))
   .handler(async ({ data }) => {
-    await requirePermission("hours", "view");
+    await requirePermission("niHours", "view");
     const [row] = await db.select().from(hoursNiMonths).where(eq(hoursNiMonths.month, data.month));
     return (row?.data ?? null) as NiMonth | null;
   });
@@ -33,6 +33,7 @@ export const saveNiMonth = createServerFn({ method: "POST" })
               days: z.record(z.string(), hrs),
               alloc: z.array(hrs).max(6),
               ref: hrs,
+              note: z.string().max(300).optional(),
               mode: z.enum(["", "all", "none"]),
             }),
           )
@@ -41,7 +42,7 @@ export const saveNiMonth = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const actor = await requirePermission("hours", "edit");
+    const actor = await requirePermission("niHours", "edit");
     await db
       .insert(hoursNiMonths)
       .values({ month: data.month, data: data.sheet })
@@ -52,7 +53,22 @@ export const saveNiMonth = createServerFn({ method: "POST" })
     await recordActivity({
       actor,
       action: "updated",
-      module: "hours",
+      module: "niHours",
+      entityId: data.month,
+      label: `NI weekly hours — ${data.month}`,
+    });
+    return { ok: true };
+  });
+
+export const deleteNiMonth = createServerFn({ method: "POST" })
+  .validator(z.object({ month }))
+  .handler(async ({ data }) => {
+    const actor = await requirePermission("niHours", "delete");
+    await db.delete(hoursNiMonths).where(eq(hoursNiMonths.month, data.month));
+    await recordActivity({
+      actor,
+      action: "deleted",
+      module: "niHours",
       entityId: data.month,
       label: `NI weekly hours — ${data.month}`,
     });

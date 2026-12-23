@@ -5,6 +5,7 @@ export type Guard = {
   days: Record<string, number>; // day of month -> RSS + ESS schedule hours
   alloc: number[]; // NI hours per week
   ref: number;
+  note?: string; // reference name or any comment
   mode: "" | "all" | "none";
 };
 export type NiMonth = { starts: number[]; guards: Guard[] };
@@ -45,10 +46,50 @@ export function split(total: number, ws: W[]) {
 const cleanNi = (v: string) =>
   v.toUpperCase().replace(/\s/g, "").replace(/А/g, "A").replace(/В/g, "B").replace(/С/g, "C");
 
+const cleanName = (v: string) =>
+  v
+    .toUpperCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+/** One guard = NI number AND name, so two people typed with the same NI are never added together. */
+export const guardKey = (ni: string, name: string) =>
+  ni ? `${ni}|${cleanName(name)}` : `name:${cleanName(name)}`;
+
+/** NI numbers that appear under more than one name. */
+export function sharedNis(guards: Guard[]) {
+  const seen = new Set<string>();
+  const out = new Set<string>();
+  for (const g of guards) if (g.ni) (seen.has(g.ni) ? out : seen).add(g.ni);
+  return out;
+}
+
+/** Removes one week's worked hours and NI entries. */
+export function removeWeek(guards: Guard[], w: { from: number; to: number }, i: number) {
+  return guards
+    .map((g) => ({
+      ...g,
+      days: Object.fromEntries(Object.entries(g.days).filter(([d]) => +d < w.from || +d > w.to)),
+      alloc: g.alloc.map((v, j) => (j === i ? 0 : v)),
+    }))
+    .filter((g) => Object.keys(g.days).length);
+}
+
+/** Excel may hold hours as a time (12:00) instead of the number 12. */
+const toHours = (v: unknown) =>
+  v instanceof Date ? (v.getTime() - Date.UTC(1899, 11, 30)) / 3_600_000 : Number(v);
+
 /** Reads the RSS and ESS tabs of the chosen file(s); keeps NI entries already made. */
 export async function readSheets(files: File[], month: string, old: Guard[]) {
   const ExcelJS = (await import("exceljs")).default;
-  const map = new Map<string, Guard>(old.map((g) => [g.key, { ...g, days: {} }]));
+  const map = new Map<string, Guard>(
+    old.map((g) => {
+      const key = guardKey(g.ni, g.name);
+      return [key, { ...g, key, days: { ...g.days } }];
+    }),
+  );
+  // Schedule hours from this upload only, by guard then day.
+  const fresh = new Map<string, Record<string, number>>();
+  const dates = new Set<string>();
   const found = new Set<string>();
   let skipped = 0;
   for (const file of files) {
@@ -66,22 +107,26 @@ export async function readSheets(files: File[], month: string, old: Guard[]) {
         if (!col) {
           const head: Record<string, number> = {};
           row.eachCell((c, i) => (head[String(c.value).trim().toLowerCase()] = i));
-          if (head["n.i. number"] && head["date"] && head["schedule hours"]) col = head;
+          if (head["officer"] && head["n.i. number"] && head["date"] && head["schedule hours"])
+            col = head;
           return;
         }
         const date = val(col["date"]!);
-        const hours = Number(val(col["schedule hours"]!));
-        const name = String(val(col["officer"] ?? 0) ?? "").trim();
+        const hours = toHours(val(col["schedule hours"]!));
+        const name = String(val(col["officer"]!) ?? "").trim();
         if (!(date instanceof Date) || date.toISOString().slice(0, 7) !== month || !(hours > 0)) {
           skipped++;
           return;
         }
         const raw = cleanNi(String(val(col["n.i. number"]!) ?? ""));
         const ni = /^[A-Z]{2}\d{6}[A-D]$/.test(raw) ? raw : "";
-        const key = ni || `name:${name.toUpperCase()}`;
+        const key = guardKey(ni, name);
         const g = map.get(key) ?? { key, ni, name, days: {}, alloc: [], ref: 0, mode: "" as const };
         const d = String(date.getUTCDate());
-        g.days[d] = r2((g.days[d] ?? 0) + hours);
+        const days = fresh.get(key) ?? {};
+        days[d] = r2((days[d] ?? 0) + hours);
+        fresh.set(key, days);
+        dates.add(d);
         map.set(key, g);
         found.add(tab);
       });
@@ -89,6 +134,11 @@ export async function readSheets(files: File[], month: string, old: Guard[]) {
   }
   if (found.size < 2)
     throw new Error("Select both RSS and ESS for this month. Tabs must be named RSS and ESS.");
+  // Uploaded dates are replaced; other dates (earlier weeks) stay as they were.
+  for (const [key, g] of map) {
+    const kept = Object.entries(g.days).filter(([d]) => !dates.has(d));
+    g.days = { ...Object.fromEntries(kept), ...fresh.get(key) };
+  }
   const guards = [...map.values()]
     .filter((g) => Object.keys(g.days).length)
     .sort((a, b) => a.name.localeCompare(b.name));

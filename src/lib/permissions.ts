@@ -30,6 +30,7 @@ export const MODULES = [
   "expenses",
   "creditNotes",
   "hours",
+  "niHours",
   "salary",
   "timesheets",
   "payroll",
@@ -65,6 +66,8 @@ export const MODULE_ACTIONS: Record<Module, readonly Action[]> = {
   // approve = mark a credit note Approved / Unapproved (same idea as invoices)
   creditNotes: ["view", "create", "edit", "delete", "approve"],
   hours: ["view", "create", "edit", "delete"],
+  // NI Weekly Hours: its own module so one person can be given only this
+  niHours: ["view", "edit", "delete"],
   // approve = verify / close / reopen a salary month (the sensitive steps)
   salary: ["view", "create", "edit", "delete", "approve"],
   // NI numbers + bank details live here, so it is granted separately
@@ -96,6 +99,7 @@ export const MODULE_LABELS: Record<Module, string> = {
   expenses: "Expenses",
   creditNotes: "Credit Notes",
   hours: "Hours",
+  niHours: "NI Weekly Hours",
   salary: "Salary Sheet",
   payroll: "Payroll Sheet",
   timesheets: "Timesheet Check",

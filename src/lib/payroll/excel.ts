@@ -232,7 +232,14 @@ const SHIFT_COLS = {
   date: ["date"],
   clientName: ["client name", "customer name"],
   siteName: ["site name"],
-  hours: ["hours", "clock in/clock out hours", "clock in clock out hours", "payable hours"],
+  // Listed in order of preference: schedule hours always win when the sheet has them.
+  hours: [
+    "schedule hours",
+    "hours",
+    "clock in/clock out hours",
+    "clock in clock out hours",
+    "payable hours",
+  ],
   rate: ["guard rate", "guard"],
   amount: ["amount", "guard amount", "guard payable amount"],
   expenses: ["payable expenses"],
@@ -244,6 +251,8 @@ const SHIFT_COLS = {
 /** A header row must contain ALL names of one set to count as that layout. */
 const SHIFT_HEADER_SETS: { layout: "export" | "tabs"; needles: string[] }[] = [
   { layout: "export", needles: ["employee id", "hours"] },
+  { layout: "export", needles: ["employee id", "schedule hours"] },
+  { layout: "tabs", needles: ["officer", "schedule hours"] },
   { layout: "tabs", needles: ["officer", "clock in/clock out hours"] },
   // RSS sheet as exported by the software: Payable hours / Guard (rate) / Guard Payable Amount
   { layout: "tabs", needles: ["officer", "payable hours"] },
@@ -302,7 +311,7 @@ export function parseShiftExport(matrix: Matrix): ShiftParse {
     date: col(SHIFT_COLS.date),
     clientName: col(SHIFT_COLS.clientName),
     siteName: col(SHIFT_COLS.siteName),
-    hours: col(SHIFT_COLS.hours),
+    hours: SHIFT_COLS.hours.map((n) => header.indexOf(n)).find((i) => i >= 0) ?? -1,
     rate: col(SHIFT_COLS.rate),
     amount: col(SHIFT_COLS.amount),
     expenses: col(SHIFT_COLS.expenses),

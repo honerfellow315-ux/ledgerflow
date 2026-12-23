@@ -57,6 +57,7 @@ const MODULE_OPTIONS = [
   { value: "payments", label: "Payments" },
   { value: "expenses", label: "Expenses" },
   { value: "hours", label: "Hours" },
+  { value: "niHours", label: "NI Weekly Hours" },
   { value: "subcontracting", label: "Subcontracting" },
   { value: "creditNotes", label: "Credit Notes" },
   { value: "payroll", label: "Payroll Sheet" },

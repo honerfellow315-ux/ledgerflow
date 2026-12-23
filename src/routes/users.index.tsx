@@ -93,6 +93,7 @@ const MODULE_ICONS: Record<Module, typeof LayoutDashboard> = {
   expenses: ReceiptText,
   creditNotes: FileMinus,
   hours: Clock,
+  niHours: Clock,
   salary: Banknote,
   timesheets: ListChecks,
   staff: IdCard,

@@ -67,6 +67,7 @@ type NavPath =
   | "/expenses"
   | "/site-sheet"
   | "/hours"
+  | "/ni-hours"
   | "/subcontracting"
   | "/salary"
   | "/payroll"
@@ -133,6 +134,7 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
     heading: "Operations",
     items: [
       { to: "/hours", label: "Hours", icon: Clock, module: "hours" },
+      { to: "/ni-hours", label: "NI Weekly Hours", icon: Clock, module: "niHours" },
       { to: "/subcontracting", label: "Subcontracting", icon: HardHat, module: "subcontracting" },
       { to: "/invoice-drafts", label: "Invoice Drafts", icon: FilePlus, module: "invoices" },
       { to: "/bank-match", label: "Bank Match", icon: Landmark, module: "payments" },
