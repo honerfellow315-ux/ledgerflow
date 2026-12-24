@@ -21,6 +21,7 @@ import {
   timesheetRows,
   timesheetSheets,
 } from "../../../drizzle/schema";
+import { splitAccountDetail } from "../payroll/accountDetail";
 import { expensesEffect, expensesTotal, formatMonthLabel, round2 } from "../payroll/calc";
 import { MAX_EXPENSES, type SalaryExpense } from "../payroll/types";
 import { uid } from "./id";
@@ -399,15 +400,7 @@ export async function getAccountDetails(db: Db, staffId: string): Promise<Accoun
     .where(eq(payrollStaff.id, staffId))
     .limit(1);
   if (!p) return null;
-  const sortCode = /\b\d{2}[- ]?\d{2}[- ]?\d{2}\b(?!\d)/.exec(p.detail)?.[0] ?? "";
-  const rest = p.detail.replace(sortCode, " ");
-  const accountNumber = /\b\d{6,10}\b/.exec(rest)?.[0] ?? "";
-  // Whatever is left is the name and any reference, e.g. "Ali (friend's account)".
-  const accountHolderName = rest
-    .replace(accountNumber, " ")
-    .replace(/[|,\s]+/g, " ")
-    .trim();
-  return { accountHolderName, accountNumber, sortCode };
+  return splitAccountDetail(p.detail);
 }
 
 /** Saves the bank details on the Staff record, so Staff, Payroll and Salary Sheet all show them. */

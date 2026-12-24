@@ -1,4 +1,4 @@
-import { processStatusLabel } from "@/lib/ledger/types";
+import { processStatusText } from "@/lib/ledger/processStatus";
 import { multiCompanyClients, groupStatement } from "@/lib/ledger/statementGroups";
 import { GroupedStatement } from "@/components/app/statements/GroupedStatement";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -443,7 +443,7 @@ function StatementsPageContent() {
         ageing: r.dueStatus === "overdue" ? r.ageing : null,
         description: r.description || "",
         poReference: r.poReference || "",
-        processStatus: processStatusLabel(r.processStatus),
+        processStatus: processStatusText(r, data.invoices, data.creditNotes),
         note: [
           r.credited > 0.004 ? `after ${formatMoney(r.credited)} credit note deducted` : "",
           r.creditApplied > 0.004 ? `after ${formatMoney(r.creditApplied)} credit applied` : "",
@@ -811,7 +811,7 @@ function StatementsPageContent() {
                           {DUE_STATUS_LABEL[r.dueStatus]}
                         </span>
                       </TD>
-                      <TD>{processStatusLabel(r.processStatus) || "—"}</TD>
+                      <TD>{processStatusText(r, data.invoices, data.creditNotes) || "—"}</TD>
                       <TD mono align="right">
                         {r.dueStatus === "overdue" ? r.ageing : "—"}
                       </TD>
@@ -1158,6 +1158,7 @@ function StatementDocument({
   /** Always the full (unfiltered) totals, matching the three summary boxes on screen. */
   outstandingTotals: { total: number; overdue: number; due: number };
 }) {
+  const { data } = useLedger();
   const contact = [settings.businessEmail, settings.businessPhone].filter((v) => v.trim());
   // Credit notes are what separates "invoiced less paid" from the ledger balance.
   // Showing that as its own line keeps the printed totals reconciling to one balance due.
@@ -1282,7 +1283,9 @@ function StatementDocument({
                           <th className="sd-num">Outstanding</th>
                           <th>Due Date</th>
                           <th>Status</th>
-                          {outstandingInvoices.some((r) => r.processStatus) ? (
+                          {outstandingInvoices.some((r) =>
+                            processStatusText(r, data.invoices, data.creditNotes),
+                          ) ? (
                             <th>Process Status</th>
                           ) : null}
                           <th className="sd-num">Ageing</th>
@@ -1316,8 +1319,12 @@ function StatementDocument({
                             >
                               {DUE_STATUS_LABEL[r.dueStatus]}
                             </td>
-                            {outstandingInvoices.some((x) => x.processStatus) ? (
-                              <td>{processStatusLabel(r.processStatus) || "—"}</td>
+                            {outstandingInvoices.some((x) =>
+                              processStatusText(x, data.invoices, data.creditNotes),
+                            ) ? (
+                              <td>
+                                {processStatusText(r, data.invoices, data.creditNotes) || "—"}
+                              </td>
                             ) : null}
                             <td className="sd-num">{r.dueStatus === "overdue" ? r.ageing : "—"}</td>
                             <td>{r.description || "—"}</td>
@@ -1457,6 +1464,7 @@ function StatementDocumentSafari({
   outstandingInvoices: OutstandingRow[];
   outstandingTotals: { total: number; overdue: number; due: number };
 }) {
+  const { data } = useLedger();
   const contact = [settings.businessEmail, settings.businessPhone].filter((v) => v.trim());
   const creditNoteAdjustment = round2(accountClosingBalance - totals.outstanding);
 
@@ -1554,7 +1562,9 @@ function StatementDocumentSafari({
                           <th className="sd-num">Outstanding</th>
                           <th>Due Date</th>
                           <th>Status</th>
-                          {outstandingInvoices.some((r) => r.processStatus) ? (
+                          {outstandingInvoices.some((r) =>
+                            processStatusText(r, data.invoices, data.creditNotes),
+                          ) ? (
                             <th>Process Status</th>
                           ) : null}
                           <th className="sd-num">Ageing</th>
@@ -1588,8 +1598,12 @@ function StatementDocumentSafari({
                             >
                               {DUE_STATUS_LABEL[r.dueStatus]}
                             </td>
-                            {outstandingInvoices.some((x) => x.processStatus) ? (
-                              <td>{processStatusLabel(r.processStatus) || "—"}</td>
+                            {outstandingInvoices.some((x) =>
+                              processStatusText(x, data.invoices, data.creditNotes),
+                            ) ? (
+                              <td>
+                                {processStatusText(r, data.invoices, data.creditNotes) || "—"}
+                              </td>
                             ) : null}
                             <td className="sd-num">{r.dueStatus === "overdue" ? r.ageing : "—"}</td>
                             <td>{r.description || "—"}</td>

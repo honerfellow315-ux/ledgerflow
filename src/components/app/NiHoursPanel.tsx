@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/ledger/calc";
 import {
   alloc,
   defaultStarts,
+  mergeByNi,
   r2,
   readSheets,
   removeWeek,
@@ -105,7 +106,11 @@ export function NiHoursPanel() {
   });
   useEffect(() => {
     if (dirty) return;
-    setSheet(saved.data ?? { starts: defaultStarts(month), guards: [] });
+    setSheet(
+      saved.data
+        ? { ...saved.data, guards: mergeByNi(saved.data.guards) }
+        : { starts: defaultStarts(month), guards: [] },
+    );
   }, [saved.data, month, dirty]);
 
   const edit = can("niHours", "edit") && saved.isSuccess;

@@ -13,6 +13,7 @@ import {
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { useLedger } from "@/lib/ledger/store";
+import { processStatusLines, processStatusText } from "@/lib/ledger/processStatus";
 import {
   businessProfileFor,
   creditNoteTotal,
@@ -54,7 +55,6 @@ import {
 } from "@/components/ui/select";
 import {
   PROCESS_STATUS_LABEL,
-  processStatusLabel,
   type Invoice,
   type InvoiceStatus,
   type ProcessStatus,
@@ -380,7 +380,7 @@ function InvoicesPageContent() {
             ? "Due"
             : "",
         inv.approved ? "Approved" : "Unapproved",
-        processStatusLabel(inv.processStatus),
+        processStatusText(inv, data.invoices, data.creditNotes),
         inv.notes ?? "",
       ]),
     ).catch(() => toast.error("Export failed."));
@@ -800,6 +800,16 @@ function InvoicesPageContent() {
                             ))}
                           </SelectContent>
                         </Select>
+                        {processStatusLines({ id: inv.id }, data.invoices, data.creditNotes).map(
+                          (line) => (
+                            <div
+                              key={line}
+                              className="mt-1 whitespace-nowrap text-[11px] font-medium text-foreground"
+                            >
+                              {line}
+                            </div>
+                          ),
+                        )}
                       </TD>
                       <TD>
                         {(() => {

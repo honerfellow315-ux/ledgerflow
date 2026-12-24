@@ -41,6 +41,7 @@ import {
   type AccountInput,
   type PaymentInput,
 } from "@/components/app/timesheets/PayPanel";
+import { ExpensePanel } from "./ExpensePanel";
 import type { TimesheetPayInfo } from "@/lib/actions/timesheets";
 
 /** Start / end of a shift. A missing time is said in words instead of a bare dash. */
@@ -520,6 +521,16 @@ export function SheetCheckPanel({
           total.
         </Notice>
       ) : null}
+      {payInfo ? (
+        <ExpensePanel
+          info={payInfo}
+          sheetExpense={sheet.rows.reduce((t, r) => t + (r.expense ?? 0), 0)}
+          busy={payBusy ?? busy}
+          monthLabel={sheet.monthLabel}
+          {...(onSaveExpenses ? { onSave: onSaveExpenses } : {})}
+        />
+      ) : null}
+
       <Panel>
         <PanelHeader
           title="Shift by shift"
@@ -552,7 +563,7 @@ export function SheetCheckPanel({
           <EmptyState title="Nothing to look at" description="Every row matches our records." />
         ) : (
           <div className="lf-tsd-scroll">
-            <Table className="lf-tsd-table min-w-[900px]">
+            <Table className="lf-tsd-table min-w-[980px]">
               <THead>
                 <TR>
                   <TH>Date</TH>
@@ -564,6 +575,7 @@ export function SheetCheckPanel({
                   <TH align="right">Rate</TH>
                   <TH align="right">Pay hrs</TH>
                   <TH align="right">Amount</TH>
+                  <TH align="right">Expense</TH>
                   <TH>Result</TH>
                   <TH>Note</TH>
                   <TH align="right">Actions</TH>
@@ -631,6 +643,9 @@ export function SheetCheckPanel({
                         ) : (
                           <span className="text-primary">{formatMoney(row.payAmount ?? 0)}</span>
                         )}
+                      </TD>
+                      <TD align="right" mono>
+                        {row.expense ? formatMoney(row.expense) : "—"}
                       </TD>
                       <TD>
                         <span className="lf-tsd-results">
@@ -735,12 +750,10 @@ export function SheetCheckPanel({
       {payInfo ? (
         <PayPanel
           info={payInfo}
-          sheetExpense={sheet.rows.reduce((t, r) => t + (r.expense ?? 0), 0)}
           busy={payBusy ?? busy}
           monthLabel={sheet.monthLabel}
           {...(onSaveAccount ? { onSaveAccount } : {})}
           {...(onAddPayment ? { onAddPayment } : {})}
-          {...(onSaveExpenses ? { onSaveExpenses } : {})}
           {...(onDeletePayment ? { onDeletePayment } : {})}
         />
       ) : null}

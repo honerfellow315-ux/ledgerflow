@@ -59,7 +59,9 @@ const words = (name: string) =>
   cleanName(name.replace(/\(.*?\)/g, " "))
     .replace(/(.)\1+/gu, "$1")
     .split(" ")
-    .filter(Boolean);
+    .filter(Boolean)
+    // Common spellings of one name, so the RSS and ESS rows of a guard still join.
+    .map((w) => (/^(MUHAMAD|MOHAMAD|MUHAMED|MOHAMED|MOHD|MUHD)$/.test(w) ? "MUHAMAD" : w));
 /** Same spelling apart from "(Hull)", doubled letters or a left-out middle word. */
 export function sameName(a: string, b: string) {
   const [x, y] = [words(a), words(b)].sort((p, q) => p.length - q.length);

@@ -70,7 +70,7 @@ export interface BankData {
 export async function loadBank(): Promise<BankData> {
   const [lineRes, catRes, stmtRes, refs] = await Promise.all([
     db.execute(
-      sql`SELECT id, statement_id, date, description, amount, status, invoice_id, category_id FROM bank_lines ORDER BY date DESC, line_no`,
+      sql`SELECT id, statement_id, date, description, amount, status, invoice_id, category_id, to_jsonb(bank_lines) -> 'invoice_ids' AS invoice_ids FROM bank_lines ORDER BY date DESC, line_no`,
     ),
     db.execute(sql`SELECT id, name FROM bank_categories ORDER BY lower(name)`),
     db.execute(sql`
@@ -88,6 +88,11 @@ export async function loadBank(): Promise<BankData> {
       amount: Number(r["amount"]),
       categoryId: r["category_id"] ? str(r["category_id"]) : null,
       invoiceId: r["invoice_id"] ? str(r["invoice_id"]) : null,
+      // Only valid while it still starts with the line's own invoice.
+      invoiceIds:
+        Array.isArray(r["invoice_ids"]) && r["invoice_ids"][0] === r["invoice_id"]
+          ? (r["invoice_ids"] as string[])
+          : [],
       recorded: r["status"] === "confirmed",
       matched: false,
       reason: "",
@@ -215,11 +220,23 @@ export async function removeStatement(actor: NonNullable<Actor>, id: string): Pr
 
 /* ------------------------------ choices and categories ------------------------------ */
 
-/** Remembers the invoice a person picked for a line (null clears it). Only the line changes. */
-export async function setLineInvoice(lineId: string, invoiceId: string | null): Promise<void> {
+/** Remembers the invoice(s) a person picked for a line (empty clears it). Only the line changes. */
+export async function setLineInvoices(lineId: string, invoiceIds: string[]): Promise<void> {
+  const ids = [...new Set(invoiceIds)];
+  const hasList =
+    rows(
+      await db.execute(
+        sql`SELECT 1 FROM information_schema.columns WHERE table_name = 'bank_lines' AND column_name = 'invoice_ids'`,
+      ),
+    ).length > 0;
+  if (!hasList && ids.length > 1)
+    throw new Error("Run schema/bank-match-multi-invoice-migration.sql on the database first.");
+  const list = hasList
+    ? sql`, invoice_ids = ${JSON.stringify(ids.length > 1 ? ids : [])}::jsonb`
+    : sql``;
   const r = rows(
     await db.execute(
-      sql`UPDATE bank_lines SET invoice_id = ${invoiceId} WHERE id = ${lineId} AND status <> 'confirmed' RETURNING id`,
+      sql`UPDATE bank_lines SET invoice_id = ${ids[0] ?? null}${list} WHERE id = ${lineId} AND status <> 'confirmed' RETURNING id`,
     ),
   );
   if (r.length === 0) throw new Error("This line cannot be changed.");

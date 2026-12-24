@@ -1,12 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, Pencil, Trash2 } from "@/lib/icons";
 import { IconAction } from "@/components/ui/icon-action";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/ledger/calc";
 import type { TimesheetPayInfo } from "@/lib/actions/timesheets";
-import { ExpensesEditor } from "@/components/app/salary/ExpensesEditor";
-import { fromExpenseDrafts, toExpenseDrafts, type ExpenseDraft } from "@/lib/payroll/expenseDrafts";
 
 export interface PaymentInput {
   date: string;
@@ -30,21 +28,17 @@ const field = "mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm";
  */
 export function PayPanel({
   info,
-  sheetExpense = 0,
   busy,
   monthLabel,
   onSaveAccount,
   onAddPayment,
-  onSaveExpenses,
   onDeletePayment,
 }: {
   info: TimesheetPayInfo;
-  sheetExpense?: number;
   busy: boolean;
   monthLabel: string;
   onSaveAccount?: (a: AccountInput) => void;
   onAddPayment?: (p: PaymentInput) => void;
-  onSaveExpenses?: (expenses: { amount: number; note?: string }[]) => void;
   onDeletePayment?: (paymentId: string) => void;
 }) {
   const acc = info.account;
@@ -62,18 +56,7 @@ export function PayPanel({
   const amountNum = amount.trim() === "" ? NaN : Number(amount);
   const canAdd = Number.isFinite(amountNum) && amountNum > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
 
-  // Expenses of this person and month (the same ones the Salary Sheet form shows).
-  const savedExpenses = pay?.expenses ?? [];
-  const savedKey = JSON.stringify(savedExpenses);
-  const [expRows, setExpRows] = useState<ExpenseDraft[]>(() => toExpenseDrafts(savedExpenses));
-  useEffect(() => {
-    setExpRows(toExpenseDrafts(savedExpenses));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedKey, info.staffId]);
-
   if (!info.staffId || !pay) return null;
-  const expChanged = JSON.stringify(fromExpenseDrafts(expRows)) !== savedKey;
-  const canEditExpenses = Boolean(onSaveExpenses) && pay.hasSalaryMonth && !pay.salaryClosed;
   // Saved bank details, shown under "Bank Transfer" so the person paying knows which account.
   const bankLines: [string, string][] = acc
     ? (
@@ -208,45 +191,6 @@ export function PayPanel({
             </p>
           </div>
         </div>
-
-        {canEditExpenses || savedExpenses.length > 0 ? (
-          <div className="mt-3">
-            <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
-              <span>
-                On this timesheet: <b>{formatMoney(sheetExpense)}</b>
-              </span>
-              <span>
-                In our system: <b>{formatMoney(pay.expensesTotal)}</b>
-              </span>
-              {canEditExpenses && sheetExpense > 0 ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setExpRows(
-                      toExpenseDrafts([
-                        { amount: Math.round(sheetExpense * 100) / 100, note: "From timesheet" },
-                      ]),
-                    )
-                  }
-                >
-                  Use timesheet amount
-                </Button>
-              ) : null}
-            </div>
-            <ExpensesEditor rows={expRows} onChange={setExpRows} disabled={!canEditExpenses} />
-            {canEditExpenses ? (
-              <Button
-                size="sm"
-                className="mt-2"
-                disabled={busy || !expChanged}
-                onClick={() => onSaveExpenses?.(fromExpenseDrafts(expRows))}
-              >
-                <Check className="size-4" /> Save expenses
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
 
         {pay.payments.length > 0 ? (
           <ul className="mt-3 divide-y divide-border/60 text-sm">

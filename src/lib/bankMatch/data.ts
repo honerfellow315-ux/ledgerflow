@@ -106,6 +106,8 @@ export interface BankLine {
   amount: number;
   categoryId: string | null;
   invoiceId: string | null;
+  /** Every invoice this payment covers (the first one is also invoiceId). */
+  invoiceIds?: string[];
   matched: boolean;
   /** Recorded as a payment by the earlier version of Bank Match (can be undone). */
   recorded: boolean;
@@ -146,14 +148,45 @@ export function matchStatement(lines: BankLine[], invoices: InvoiceRef[]): BankL
   const room = (inv: InvoiceRef, amount: number) =>
     (used.get(inv.id) ?? 0) + amount <= inv.total + 0.005;
   const take = (id: string, amount: number) => used.set(id, (used.get(id) ?? 0) + amount);
-  for (const l of lines) if (l.invoiceId) take(l.invoiceId, l.amount);
+  const picked = (l: BankLine) =>
+    (l.invoiceIds?.length ? l.invoiceIds : l.invoiceId ? [l.invoiceId] : []).filter((id) =>
+      byId.has(id),
+    );
+  // A payment covering several invoices fills them one after another.
+  for (const l of lines) {
+    let left = l.amount;
+    const ids = picked(l);
+    ids.forEach((id, n) => {
+      const part = n === ids.length - 1 ? left : Math.min(left, byId.get(id)!.total);
+      take(id, part);
+      left = round2(left - part);
+    });
+  }
+  // Money from the bank against each invoice, over all its chosen lines (part payments).
+  const fromBank = new Map(used);
 
   const out = new Map<string, BankLine>();
   for (const l of [...lines].sort((a, b) => a.date.localeCompare(b.date))) {
     const done = (matched: boolean, invoiceId: string | null, reason: string) =>
       out.set(l.id, { ...l, matched, invoiceId, reason });
-    if (l.invoiceId && byId.has(l.invoiceId)) {
-      done(true, l.invoiceId, l.recorded ? "Recorded earlier as a payment." : "Chosen by you.");
+    const ids = picked(l);
+    if (ids.length > 0) {
+      let reason = l.recorded ? "Recorded earlier as a payment." : "Chosen by you.";
+      if (!l.recorded && ids.length > 1) {
+        const sum = round2(ids.reduce((t, id) => t + byId.get(id)!.total, 0));
+        const gap = round2(l.amount - sum);
+        reason += ` ${ids.length} invoices, total ${formatMoney(sum)}${
+          sameMoney(gap, 0)
+            ? "."
+            : `, payment is ${formatMoney(Math.abs(gap))} ${gap > 0 ? "more" : "less"}.`
+        }`;
+      } else if (!l.recorded) {
+        const inv = byId.get(ids[0]!)!;
+        const got = round2(fromBank.get(inv.id) ?? 0);
+        if (l.amount < inv.total - 0.005)
+          reason += ` Part payment: ${formatMoney(got)} of ${formatMoney(inv.total)} from the bank so far.`;
+      }
+      done(true, ids[0]!, reason);
       continue;
     }
     if (l.amount <= 0) {

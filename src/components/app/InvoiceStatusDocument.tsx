@@ -1,4 +1,5 @@
-import { processStatusLabel } from "@/lib/ledger/types";
+import { useLedger } from "@/lib/ledger/store";
+import { processStatusText } from "@/lib/ledger/processStatus";
 import type { CSSProperties } from "react";
 import { formatDate, formatMoney } from "@/lib/ledger/calc";
 import type { Client, Settings } from "@/lib/ledger/types";
@@ -38,6 +39,7 @@ export function InvoiceStatusDocument({
   /** Same switch as the account statement: Safari/iOS needs the other letterhead technique. */
   safari: boolean;
 }) {
+  const { data } = useLedger();
   const contact = [settings.businessEmail, settings.businessPhone].filter((v) => v.trim());
 
   const letterhead = (settings.businessLetterhead ?? "").trim();
@@ -136,7 +138,9 @@ export function InvoiceStatusDocument({
                           <th className="sd-num">Outstanding</th>
                           <th>Due Date</th>
                           <th>Status</th>
-                          {outstandingInvoices.some((r) => r.processStatus) ? (
+                          {outstandingInvoices.some((r) =>
+                            processStatusText(r, data.invoices, data.creditNotes),
+                          ) ? (
                             <th>Process Status</th>
                           ) : null}
                           <th className="sd-num">Ageing</th>
@@ -170,8 +174,12 @@ export function InvoiceStatusDocument({
                             >
                               {DUE_STATUS_LABEL[r.dueStatus]}
                             </td>
-                            {outstandingInvoices.some((x) => x.processStatus) ? (
-                              <td>{processStatusLabel(r.processStatus) || "—"}</td>
+                            {outstandingInvoices.some((x) =>
+                              processStatusText(x, data.invoices, data.creditNotes),
+                            ) ? (
+                              <td>
+                                {processStatusText(r, data.invoices, data.creditNotes) || "—"}
+                              </td>
                             ) : null}
                             <td className="sd-num">{r.dueStatus === "overdue" ? r.ageing : "—"}</td>
                             <td>{r.description || "—"}</td>

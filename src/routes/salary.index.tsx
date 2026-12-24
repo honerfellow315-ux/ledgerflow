@@ -65,11 +65,14 @@ import {
   buildRows,
   currentMonth,
   formatMonthLabel,
+  expensesTotal,
   normNi,
   sumRows,
   type SheetRow,
 } from "@/lib/payroll/calc";
 import { exportSalarySheet } from "@/lib/payroll/export";
+import { splitAccountDetail } from "@/lib/payroll/accountDetail";
+import { BankDialog } from "@/components/app/salary/BankDialog";
 import { errorMessage, usePeriods, usePeriodSheet, useRefreshSalary } from "@/lib/payroll/queries";
 import type { CheckStatus, PayStatus, PeriodStatus } from "@/lib/payroll/types";
 
@@ -130,6 +133,11 @@ function SalaryPageContent() {
   const [areaFilter, setAreaFilter] = useState<string>(ALL);
 
   const [openEntryId, setOpenEntryId] = useState<string | null>(null);
+  const [bankFor, setBankFor] = useState<{
+    id: string;
+    name: string;
+    accountDetail: string;
+  } | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [showCompanies, setShowCompanies] = useState(false);
   const [showChecks, setShowChecks] = useState(false);
@@ -519,7 +527,9 @@ function SalaryPageContent() {
                       <TH>ESS ID</TH>
                       <TH>Tag</TH>
                       <TH>Area</TH>
-                      <TH>Cash account</TH>
+                      <TH>Account holder</TH>
+                      <TH>Account number</TH>
+                      <TH>Sort code</TH>
                       <TH align="right">RSS £</TH>
                       <TH align="right">RSS h</TH>
                       <TH align="right">ESS £</TH>
@@ -533,6 +543,7 @@ function SalaryPageContent() {
                         </TH>,
                       ])}
                       <TH align="right">B/F</TH>
+                      <TH align="right">Expenses</TH>
                       <TH align="right">Hours</TH>
                       <TH align="right">Total £</TH>
                       <TH align="center">Check</TH>
@@ -557,6 +568,8 @@ function SalaryPageContent() {
                   <TBody>
                     {filtered.map((r) => {
                       const e = r.entry;
+                      // Banking = the Salary Sheet (cash) account, not the payroll / NI one.
+                      const bank = splitAccountDetail(r.staff.accountDetail ?? "");
                       return (
                         <TR key={e.id} onClick={() => setOpenEntryId(e.id)} className="h-9">
                           <TD className="sticky left-0 z-10 bg-surface font-medium">
@@ -569,7 +582,24 @@ function SalaryPageContent() {
                           <TD mono>{r.staff.essId || "—"}</TD>
                           <TD>{r.staff.tag || "—"}</TD>
                           <TD>{r.staff.area || "—"}</TD>
-                          <TD>{r.staff.accountDetail || "—"}</TD>
+                          <TD>
+                            {bank.accountHolderName || "—"}
+                            {can("staff", "edit") ? (
+                              <button
+                                type="button"
+                                className="ml-2 text-xs text-primary hover:underline"
+                                aria-label={`Account details of ${r.staff.name}`}
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  setBankFor(r.staff);
+                                }}
+                              >
+                                {r.staff.accountDetail ? "Edit" : "Add"}
+                              </button>
+                            ) : null}
+                          </TD>
+                          <TD mono>{bank.accountNumber || "—"}</TD>
+                          <TD mono>{bank.sortCode || "—"}</TD>
                           <TD align="right" mono>
                             {e.rssAmount ? money(e.rssAmount) : "—"}
                           </TD>
@@ -592,6 +622,9 @@ function SalaryPageContent() {
                           ])}
                           <TD align="right" mono>
                             {e.carryForward ? money(e.carryForward) : "—"}
+                          </TD>
+                          <TD align="right" mono>
+                            {expensesTotal(e) ? money(expensesTotal(e)) : "—"}
                           </TD>
                           <TD align="right" mono>
                             {hrs(r.computed.totalHours)}
@@ -642,6 +675,8 @@ function SalaryPageContent() {
                       <TD />
                       <TD />
                       <TD />
+                      <TD />
+                      <TD />
                       <TD align="right" mono>
                         {money(totals.rssAmount)}
                       </TD>
@@ -664,6 +699,9 @@ function SalaryPageContent() {
                       ])}
                       <TD align="right" mono>
                         {money(totals.carryForward)}
+                      </TD>
+                      <TD align="right" mono>
+                        {money(filtered.reduce((s, r) => s + expensesTotal(r.entry), 0))}
                       </TD>
                       <TD align="right" mono>
                         {hrs(totals.totalHours)}
@@ -705,6 +743,9 @@ function SalaryPageContent() {
             )}
           </Panel>
 
+          {bankFor ? (
+            <BankDialog key={bankFor.id} staff={bankFor} onClose={() => setBankFor(null)} />
+          ) : null}
           <EntryDialog
             open={!!liveRow}
             onOpenChange={(v) => !v && setOpenEntryId(null)}

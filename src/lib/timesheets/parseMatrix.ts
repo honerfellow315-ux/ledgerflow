@@ -225,7 +225,8 @@ function classify(label: string): Col | null {
   }
   if (h.startsWith("rate")) return "rate";
   if (h === "amount" || h === "totalamount" || h === "pay") return "amount";
-  if (h.startsWith("expense")) return "expense";
+  // "Expense", "Expenses", "Travel expense", "Expence" ...
+  if (/expen[sc]e/.test(h)) return "expense";
   if (h === "sitename") return "siteName";
   if (["site", "location", "venue", "siteaddress"].includes(h)) return "site";
   return null;

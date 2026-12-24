@@ -1,3 +1,4 @@
+import { splitAccountDetail } from "./accountDetail";
 /**
  * Excel export of one salary month in the same column layout as the original
  * "Salary Sheet" workbook, with live formulas (and cached values so it also
@@ -107,7 +108,7 @@ export async function exportSalarySheet(
     [C.check, "Check status"],
     [firstPay, "Payroll data"],
     [p1, "Payment Data"],
-    [holder, "Bank details"],
+    [holder, "Banking"],
     [expNote, "Expenses"],
   ];
   groups.forEach(([c, t]) => (ws.getCell(2, c).value = t));
@@ -234,9 +235,18 @@ export async function exportSalarySheet(
     });
     set(flag, e.flag || null);
     set(area, r.staff.area);
-    set(holder, r.staff.accountHolderName || null);
-    set(accNo, r.staff.accountNumber || null);
-    set(sortCodeCol, r.staff.sortCode || null);
+    // Banking columns show the Salary Sheet (cash) account. The payroll / NI fields are
+    // used only when no cash account is saved.
+    const cash = r.staff.accountDetail
+      ? splitAccountDetail(r.staff.accountDetail)
+      : {
+          accountHolderName: r.staff.accountHolderName,
+          accountNumber: r.staff.accountNumber,
+          sortCode: r.staff.sortCode,
+        };
+    set(holder, cash.accountHolderName || null);
+    set(accNo, cash.accountNumber || null);
+    set(sortCodeCol, cash.sortCode || null);
     set(
       expNote,
       (e.expenses ?? [])

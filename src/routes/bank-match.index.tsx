@@ -249,9 +249,9 @@ function BankMatchContent() {
       await refresh();
     }, "The category could not be created.");
 
-  const choose = (lineId: string, invoiceId: string | null) =>
+  const choose = (lineId: string, invoiceIds: string[]) =>
     run(async () => {
-      await unwrap(chooseInvoice({ data: { lineId, invoiceId } }));
+      await unwrap(chooseInvoice({ data: { lineId, invoiceIds } }));
       setChoosing(null);
       await refresh();
     }, "The choice could not be saved.");
@@ -647,7 +647,9 @@ function BankMatchContent() {
               </THead>
               <TBody>
                 {rows.map((l) => {
-                  const inv = l.invoiceId ? invoiceOf.get(l.invoiceId) : undefined;
+                  const linked = (
+                    l.invoiceIds?.length ? l.invoiceIds : l.invoiceId ? [l.invoiceId] : []
+                  ).flatMap((id) => invoiceOf.get(id) ?? []);
                   return (
                     <TR key={l.id} className={needsCategory(l) ? "bg-warning-soft" : ""}>
                       {canWrite ? (
@@ -672,11 +674,11 @@ function BankMatchContent() {
                         {formatMoney(l.amount)}
                       </TD>
                       <TD className="max-w-[320px]">
-                        {inv ? (
-                          <span className="block font-medium">
+                        {linked.map((inv) => (
+                          <span key={inv.id} className="block font-medium">
                             {inv.number}, {inv.client}
                           </span>
-                        ) : null}
+                        ))}
                         <span className="block text-xs text-muted-foreground">{l.reason}</span>
                         {canWrite && l.amount > 0 ? (
                           <span className="mt-1 flex gap-3 text-xs">
@@ -710,11 +712,11 @@ function BankMatchContent() {
                                 >
                                   {l.matched ? "Change" : "Choose invoice"}
                                 </button>
-                                {l.reason === "Chosen by you." ? (
+                                {l.reason.startsWith("Chosen by you.") ? (
                                   <button
                                     type="button"
                                     className="text-primary hover:underline"
-                                    onClick={() => void choose(l.id, null)}
+                                    onClick={() => void choose(l.id, [])}
                                   >
                                     Remove
                                   </button>
@@ -840,7 +842,7 @@ function BankMatchContent() {
         invoices={data?.invoices ?? []}
         busy={busy}
         onClose={() => setChoosing(null)}
-        onChoose={(invoiceId) => choosing && void choose(choosing.id, invoiceId)}
+        onChoose={(invoiceIds) => choosing && void choose(choosing.id, invoiceIds)}
       />
 
       <Dialog open={problems !== null} onOpenChange={(o) => (o ? undefined : setProblems(null))}>

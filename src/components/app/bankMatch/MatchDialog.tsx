@@ -3,12 +3,19 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDate, formatMoney } from "@/lib/ledger/calc";
-import { amountFits, type BankLine, type InvoiceRef } from "@/lib/bankMatch/data";
+import { formatDate, formatMoney, round2 } from "@/lib/ledger/calc";
+import {
+  amountFits,
+  textHasClientName,
+  type BankLine,
+  type InvoiceRef,
+} from "@/lib/bankMatch/data";
 
 export function MatchDialog({
   line,
@@ -21,30 +28,44 @@ export function MatchDialog({
   invoices: InvoiceRef[];
   busy: boolean;
   onClose: () => void;
-  onChoose: (invoiceId: string) => void;
+  onChoose: (invoiceIds: string[]) => void;
 }) {
   const [q, setQ] = useState("");
+  // The parent gives this dialog a new key per line, so this starts from that line's choice.
+  const [picked, setPicked] = useState<string[]>(() =>
+    line?.invoiceIds?.length ? line.invoiceIds : line?.invoiceId ? [line.invoiceId] : [],
+  );
   const needle = q.trim().toLowerCase();
+  const chosen = picked.flatMap((id) => invoices.find((i) => i.id === id) ?? []);
+  const total = round2(chosen.reduce((t, i) => t + i.total, 0));
+  const gap = line ? round2(line.amount - total) : 0;
+  const rank = (i: InvoiceRef) =>
+    line
+      ? Number(amountFits(line.amount, i)) * 2 +
+        Number(textHasClientName(line.description, i.client))
+      : 0;
   const list = line
     ? invoices
         .filter((i) => `${i.number} ${i.client}`.toLowerCase().includes(needle))
         .sort(
-          (a, b) =>
-            Number(amountFits(line.amount, b)) - Number(amountFits(line.amount, a)) ||
-            Math.abs(line.amount - a.total) - Math.abs(line.amount - b.total),
+          (a, b) => rank(b) - rank(a) || b.number.localeCompare(a.number, "en", { numeric: true }),
         )
-        .slice(0, 50)
+        .slice(0, 100)
     : [];
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+
   return (
     <Dialog open={line !== null} onOpenChange={(o) => (o ? undefined : onClose())}>
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
         {line ? (
           <>
             <DialogHeader>
-              <DialogTitle>Choose the invoice</DialogTitle>
+              <DialogTitle>Choose the invoice(s)</DialogTitle>
               <DialogDescription>
-                {formatDate(line.date)}, {formatMoney(line.amount)}, {line.description}. This only
-                marks the match; no payment or invoice is changed.
+                {formatDate(line.date)}, {formatMoney(line.amount)}, {line.description}. Tick every
+                invoice this payment covers. This only marks the match; no payment or invoice is
+                changed.
               </DialogDescription>
             </DialogHeader>
             <Input
@@ -56,16 +77,16 @@ export function MatchDialog({
             {list.length === 0 ? (
               <p className="text-sm text-muted-foreground">No invoice found.</p>
             ) : null}
-            <ul className="space-y-2">
+            <ul className="max-h-[45vh] space-y-2 overflow-y-auto">
               {list.map((i) => (
                 <li key={i.id}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onChoose(i.id)}
-                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 text-left text-[13px] text-foreground hover:bg-accent/40"
-                  >
-                    <span>
+                  <label className="flex w-full cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-[13px] text-foreground hover:bg-accent/40">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(i.id)}
+                      onChange={() => toggle(i.id)}
+                    />
+                    <span className="flex-1">
                       <span className="font-medium">
                         {i.number}, {i.client}
                       </span>
@@ -75,10 +96,29 @@ export function MatchDialog({
                       </span>
                     </span>
                     <span className="num font-medium">{formatMoney(i.total)}</span>
-                  </button>
+                  </label>
                 </li>
               ))}
             </ul>
+            <p className="text-sm" aria-live="polite">
+              Selected {chosen.length}: <b className="num">{formatMoney(total)}</b> of{" "}
+              <b className="num">{formatMoney(line.amount)}</b>
+              {chosen.length === 0
+                ? ""
+                : Math.abs(gap) < 0.005
+                  ? " (amounts agree)"
+                  : gap > 0
+                    ? ` (${formatMoney(gap)} of the payment is left over)`
+                    : ` (part payment, ${formatMoney(-gap)} less than the invoices)`}
+            </p>
+            <DialogFooter>
+              <Button variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button disabled={busy || chosen.length === 0} onClick={() => onChoose(picked)}>
+                Match {chosen.length || ""} invoice{chosen.length === 1 ? "" : "s"}
+              </Button>
+            </DialogFooter>
           </>
         ) : null}
       </DialogContent>

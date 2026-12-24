@@ -15,7 +15,7 @@ import {
   removeStatement,
   renameCategory,
   saveStatement,
-  setLineInvoice,
+  setLineInvoices,
   setLinesCategory,
   undoRecorded,
   type BankData,
@@ -57,10 +57,10 @@ export const uploadStatement = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<UploadResult> => saveStatement(await may("create"), data));
 
 export const chooseInvoice = createServerFn({ method: "POST" })
-  .validator(z.object({ lineId: id, invoiceId: id.nullable() }))
+  .validator(z.object({ lineId: id, invoiceIds: z.array(id).max(50) }))
   .handler(async ({ data }) => {
     await may("create");
-    await setLineInvoice(data.lineId, data.invoiceId);
+    await setLineInvoices(data.lineId, data.invoiceIds);
     return { ok: true };
   });
 

@@ -9,7 +9,7 @@ export type ClientStatus = "active" | "on-hold" | "closed";
 export type InvoiceStatus = "paid" | "partial" | "unpaid";
 export const PROCESS_STATUS_LABEL = {
   "additional-invoice": "Additional invoice given",
-  "credit-invoice": "Credit invoice given",
+  "credit-invoice": "Credit note given",
   "awaiting-comments": "Awaiting comments",
 } as const;
 export type ProcessStatus = keyof typeof PROCESS_STATUS_LABEL;
