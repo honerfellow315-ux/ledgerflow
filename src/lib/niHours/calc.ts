@@ -111,6 +111,8 @@ export async function readSheets(files: File[], month: string, old: Guard[]) {
             col = head;
           return;
         }
+        // exceljs repeats a merged value in every covered row: count it only once (type 1 = Merge).
+        if (row.getCell(col["schedule hours"]!).type === 1) return;
         const date = val(col["date"]!);
         const hours = toHours(val(col["schedule hours"]!));
         const name = String(val(col["officer"]!) ?? "").trim();
