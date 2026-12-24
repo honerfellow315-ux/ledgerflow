@@ -13,6 +13,7 @@ import {
   loadBank,
   removeCategory,
   removeStatement,
+  renameCategory,
   saveStatement,
   setLineInvoice,
   setLinesCategory,
@@ -97,5 +98,13 @@ export const deleteBankStatement = createServerFn({ method: "POST" })
   .validator(z.object({ id }))
   .handler(async ({ data }) => {
     await removeStatement(await may("delete"), data.id);
+    return { ok: true };
+  });
+
+export const editCategory = createServerFn({ method: "POST" })
+  .validator(z.object({ id, name: z.string().trim().min(1).max(40) }))
+  .handler(async ({ data }) => {
+    await may("create");
+    await renameCategory(data.id, data.name);
     return { ok: true };
   });

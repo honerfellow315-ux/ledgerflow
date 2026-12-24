@@ -38,6 +38,7 @@ import {
   createCategory,
   deleteBankStatement,
   deleteCategory,
+  editCategory,
   listBank,
   undoBankLine,
   uploadStatement,
@@ -73,7 +74,7 @@ function BankMatchPage() {
 
 const PAGE_SIZE = 50;
 
-type View = "all" | "matched" | "unmatched" | "out";
+type View = "all" | "matched" | "unmatched" | "out" | "todo";
 
 const sum = (list: BankLine[]) => list.reduce((s, l) => s + Math.round(l.amount * 100), 0) / 100;
 
@@ -96,6 +97,7 @@ function BankMatchContent() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [newName, setNewName] = useState("");
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [choosing, setChoosing] = useState<BankLine | null>(null);
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<{ file: string; list: string[] } | null>(null);
@@ -136,16 +138,17 @@ function BankMatchContent() {
   const moneyOut = inMonth.filter((l) => l.amount < 0);
   const matched = moneyIn.filter((l) => l.matched);
   const unmatched = moneyIn.filter((l) => !l.matched);
+  // Neither matched to an invoice nor given a category: these still need a person.
+  const needsCategory = (l: BankLine) => !l.categoryId && !l.matched;
+  const todo = inMonth.filter(needsCategory);
   const needle = q.trim().toLowerCase();
-  const filtered = (
-    view === "matched"
-      ? matched
-      : view === "unmatched"
-        ? unmatched
-        : view === "out"
-          ? moneyOut
-          : inMonth
-  ).filter(
+  const filtered = {
+    all: inMonth,
+    matched,
+    unmatched,
+    out: moneyOut,
+    todo,
+  }[view].filter(
     (l) =>
       (category === "all" || (l.categoryId ?? "none") === category) &&
       (!needle || l.description.toLowerCase().includes(needle)),
@@ -223,6 +226,15 @@ function BankMatchContent() {
       setSelected(new Set());
       await refresh();
     }, "The category could not be saved.");
+
+  const saveName = () =>
+    run(async () => {
+      const name = editing?.name.trim();
+      if (!editing || !name) return;
+      await unwrap(editCategory({ data: { id: editing.id, name } }));
+      setEditing(null);
+      await refresh();
+    }, "The category could not be renamed.");
 
   const addCategory = () =>
     run(async () => {
@@ -373,6 +385,15 @@ function BankMatchContent() {
                   {c.in > 0 ? `, in ${formatMoney(c.in)}` : ""}
                 </span>
               </button>
+              {c.id !== "none" && canWrite ? (
+                <button
+                  type="button"
+                  className="self-stretch px-2 text-muted-foreground hover:text-foreground"
+                  onClick={() => setEditing({ id: c.id, name: c.name })}
+                >
+                  Edit
+                </button>
+              ) : null}
               {c.id !== "none" && can("payments", "delete") ? (
                 <button
                   type="button"
@@ -394,6 +415,32 @@ function BankMatchContent() {
               ) : null}
             </span>
           ))}
+          {editing ? (
+            <span className="flex items-center gap-2">
+              <Input
+                autoFocus
+                value={editing.name}
+                maxLength={40}
+                aria-label="Category name"
+                className="h-9 w-52"
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void saveName();
+                  if (e.key === "Escape") setEditing(null);
+                }}
+              />
+              <Button
+                size="sm"
+                disabled={busy || !editing.name.trim()}
+                onClick={() => void saveName()}
+              >
+                Save name
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+            </span>
+          ) : null}
           {canWrite ? (
             <span className="flex items-center gap-2">
               <Input
@@ -417,6 +464,16 @@ function BankMatchContent() {
           ) : null}
         </div>
       </Panel>
+
+      {todo.length > 0 && view !== "todo" ? (
+        <button
+          type="button"
+          onClick={() => setView("todo")}
+          className="w-full rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5 text-left text-[13px] text-foreground"
+        >
+          {todo.length} transactions need a category. Press to see them.
+        </button>
+      ) : null}
 
       <Panel>
         <PanelHeader
@@ -447,6 +504,7 @@ function BankMatchContent() {
                 <option value="matched">Matched</option>
                 <option value="unmatched">Not matched</option>
                 <option value="out">Money out</option>
+                <option value="todo">Needs a category</option>
               </select>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
@@ -529,7 +587,7 @@ function BankMatchContent() {
                 {rows.map((l) => {
                   const inv = l.invoiceId ? invoiceOf.get(l.invoiceId) : undefined;
                   return (
-                    <TR key={l.id}>
+                    <TR key={l.id} className={needsCategory(l) ? "bg-warning-soft" : ""}>
                       {canWrite ? (
                         <TD>
                           <input

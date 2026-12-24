@@ -196,3 +196,23 @@ export function matchStatement(lines: BankLine[], invoices: InvoiceRef[]): BankL
   }
   return lines.map((l) => out.get(l.id)!);
 }
+
+/* ------------------------------ remembered categories ------------------------------ */
+
+const BANK_CODES = new Set(
+  "faster payment payments fp fpi fpo bacs chaps transfer trf tfr standing order so credit debit cr dr dd deb bgc cpt chg card online mobile via ref inv invoice from to bank giro inward received".split(
+    " ",
+  ),
+);
+
+/**
+ * Who the money went to or came from, without bank codes, dates and reference numbers. Money in
+ * and money out are remembered separately. "" when nothing identifies the payee.
+ */
+export function payeeKey(description: string, amount: number): string {
+  const name = words(description)
+    .filter((w) => !BANK_CODES.has(w) && !/\d/.test(w))
+    .join(" ")
+    .slice(0, 80);
+  return name.length < 3 ? "" : `${amount < 0 ? "out" : "in"}:${name}`;
+}

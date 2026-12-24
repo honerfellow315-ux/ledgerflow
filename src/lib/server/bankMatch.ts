@@ -16,6 +16,7 @@ import { buildInvoiceViews, formatMoney, round2 } from "../ledger/calc";
 import type { Client, CreditNote, Invoice, Payment } from "../ledger/types";
 import {
   matchStatement,
+  payeeKey,
   squash,
   type BankLine,
   type Category,
@@ -152,16 +153,17 @@ export async function saveStatement(
       seen.set(base, n);
       return { ...l, id: uid("bl"), key: `${base}:${n}` };
     });
+    const rules = await loadRules();
     let added = 0;
     for (let i = 0; i < prepared.length; i += 400) {
       const chunk = prepared.slice(i, i + 400);
       const values = chunk.map(
         (l) =>
-          sql`(${l.id}, ${statementId}, ${l.lineNo}, ${l.date}, ${l.description}, ${l.amount}, ${l.key})`,
+          sql`(${l.id}, ${statementId}, ${l.lineNo}, ${l.date}, ${l.description}, ${l.amount}, ${l.key}, ${rules.get(payeeKey(l.description, l.amount)) ?? null})`,
       );
       const ins = rows(
         await db.execute(sql`
-          INSERT INTO bank_lines (id, statement_id, line_no, date, description, amount, dedupe_key)
+          INSERT INTO bank_lines (id, statement_id, line_no, date, description, amount, dedupe_key, category_id)
           VALUES ${sql.join(values, sql`, `)} ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`),
       );
       added += ins.length;
@@ -223,13 +225,62 @@ export async function setLineInvoice(lineId: string, invoiceId: string | null): 
   if (r.length === 0) throw new Error("This line cannot be changed.");
 }
 
-export async function setLinesCategory(ids: string[], categoryId: string | null): Promise<void> {
-  await db.execute(
-    sql`UPDATE bank_lines SET category_id = ${categoryId} WHERE id IN (${sql.join(
-      ids.map((i) => sql`${i}`),
-      sql`, `,
-    )})`,
+async function loadRules(): Promise<Map<string, string>> {
+  const res = rows(await db.execute(sql`SELECT payee_key, category_id FROM bank_category_rules`));
+  return new Map(res.map((r) => [str(r["payee_key"]), str(r["category_id"])]));
+}
+
+const inList = (ids: string[]) =>
+  sql.join(
+    ids.map((i) => sql`${i}`),
+    sql`, `,
   );
+
+/**
+ * Sets the category on the chosen lines and remembers it for their payees: other lines of the
+ * same payee that have no category yet get it now, and later uploads get it automatically.
+ * null clears the chosen lines and forgets those payees.
+ */
+export async function setLinesCategory(ids: string[], categoryId: string | null): Promise<void> {
+  const all = rows(
+    await db.execute(sql`SELECT id, description, amount, category_id FROM bank_lines`),
+  ).map((r) => ({
+    id: str(r["id"]),
+    key: payeeKey(str(r["description"]), Number(r["amount"])),
+    empty: !r["category_id"],
+  }));
+  const chosen = new Set(ids);
+  const keys = [...new Set(all.filter((l) => chosen.has(l.id) && l.key).map((l) => l.key))];
+  const targets = [...ids];
+  if (categoryId) {
+    const same = new Set(keys);
+    for (const l of all) if (l.empty && same.has(l.key) && !chosen.has(l.id)) targets.push(l.id);
+  }
+  await db.execute(
+    sql`UPDATE bank_lines SET category_id = ${categoryId} WHERE id IN (${inList(targets)})`,
+  );
+  if (keys.length === 0) return;
+  if (!categoryId) {
+    await db.execute(sql`DELETE FROM bank_category_rules WHERE payee_key IN (${inList(keys)})`);
+    return;
+  }
+  await db.execute(sql`
+    INSERT INTO bank_category_rules (payee_key, category_id)
+    VALUES ${sql.join(
+      keys.map((k) => sql`(${k}, ${categoryId})`),
+      sql`, `,
+    )}
+    ON CONFLICT (payee_key) DO UPDATE SET category_id = EXCLUDED.category_id`);
+}
+
+export async function renameCategory(id: string, name: string): Promise<void> {
+  const [same] = rows(
+    await db.execute(
+      sql`SELECT id FROM bank_categories WHERE lower(name) = lower(${name}) AND id <> ${id}`,
+    ),
+  );
+  if (same) throw new Error("A category with this name already exists.");
+  await db.execute(sql`UPDATE bank_categories SET name = ${name} WHERE id = ${id}`);
 }
 
 export async function addCategory(name: string): Promise<string> {
