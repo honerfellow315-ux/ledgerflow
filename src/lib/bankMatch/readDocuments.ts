@@ -42,6 +42,12 @@ export function bankPageToMatrix(
       if (columns && columns.map((c) => key(c.text)).join("|") !== candidate.map(key).join("|"))
         throw new Error("The PDF changes its bank columns. Upload CSV/Excel instead.");
       columns = cells;
+      // Continuation pages print the date, page number, sort code and account number above the
+      // repeated table header. They are not transactions. Dated rows are kept, so a header that
+      // repeats halfway down a page cannot remove a payment.
+      const dateAt = candidate.findIndex((text) => /date/i.test(text));
+      for (let i = body.length - 1; i >= 0; i--)
+        if (!parseUkDate(body[i]!.row[dateAt] ?? null)) body.splice(i, 1);
       continue;
     }
     if (!columns) continue;
