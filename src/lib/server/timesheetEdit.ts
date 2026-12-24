@@ -394,20 +394,20 @@ export interface AccountDetails {
 
 export async function getAccountDetails(db: Db, staffId: string): Promise<AccountDetails | null> {
   const [p] = await db
-    .select({
-      accountHolderName: payrollStaff.accountHolderName,
-      accountNumber: payrollStaff.accountNumber,
-      sortCode: payrollStaff.sortCode,
-    })
+    .select({ detail: payrollStaff.accountDetail })
     .from(payrollStaff)
     .where(eq(payrollStaff.id, staffId))
     .limit(1);
   if (!p) return null;
-  return {
-    accountHolderName: p.accountHolderName ?? "",
-    accountNumber: p.accountNumber ?? "",
-    sortCode: p.sortCode ?? "",
-  };
+  const sortCode = /\b\d{2}[- ]?\d{2}[- ]?\d{2}\b(?!\d)/.exec(p.detail)?.[0] ?? "";
+  const rest = p.detail.replace(sortCode, " ");
+  const accountNumber = /\b\d{6,10}\b/.exec(rest)?.[0] ?? "";
+  // Whatever is left is the name and any reference, e.g. "Ali (friend's account)".
+  const accountHolderName = rest
+    .replace(accountNumber, " ")
+    .replace(/[|\s]+/g, " ")
+    .trim();
+  return { accountHolderName, accountNumber, sortCode };
 }
 
 /** Saves the bank details on the Staff record, so Staff, Payroll and Salary Sheet all show them. */
@@ -429,9 +429,6 @@ export async function saveAccountDetails(
   await db
     .update(payrollStaff)
     .set({
-      accountHolderName: holder || null,
-      accountNumber: number || null,
-      sortCode: sortNice || null,
       // The one-line "Name 12345678 12-34-56" text the Salary Sheet shows.
       accountDetail: [holder, number, sortNice].filter(Boolean).join(" "),
     })

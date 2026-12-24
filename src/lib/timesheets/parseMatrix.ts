@@ -360,6 +360,33 @@ function totalHoursFrom(
 /* ------------------------------ the parser ------------------------------ */
 
 /** Returns null when this worksheet has no timesheet table (no header row found). */
+/**
+ * Excel on US settings stores 1/10/2026 (1 October) as 10 January. Such dates show up as one
+ * fixed "day" (the real month) with changing "months" (the real days). Swaps them back.
+ */
+export function fixSwappedDates(rows: { date: string }[]): number {
+  const parts = rows.filter((r) => r.date).map((r) => r.date.split("-").map(Number));
+  let fixed = 0;
+  for (let month = 1; month <= 12; month++) {
+    const swapped = parts.filter(([, m, d]) => d === month && m !== month && m! <= 12);
+    const real = parts.filter(([, m]) => m === month);
+    const months = new Set(swapped.map(([, m]) => m));
+    // Need clear proof: 2+ different "months", or other rows already in the real month.
+    if (!swapped.length || (months.size < 2 && !real.length)) continue;
+    // Real early-month dates in that month mean the sheet was not swapped.
+    if (real.some(([, m, d]) => d! <= 12 && d !== m)) continue;
+    for (const r of rows) {
+      const [y, m, d] = r.date.split("-").map(Number);
+      if (d === month && m !== month && m! <= 12) {
+        r.date = `${y}-${pad(month)}-${pad(m!)}`;
+        fixed++;
+      }
+    }
+    break;
+  }
+  return fixed;
+}
+
 export function parseTimesheetMatrix(matrix: TsMatrix, sheetLabel: string): ParsedSheet | null {
   const head = findHeader(matrix);
   if (!head) return null;
@@ -517,6 +544,11 @@ export function parseTimesheetMatrix(matrix: TsMatrix, sheetLabel: string): Pars
     );
   }
 
+  const swapped = fixSwappedDates(rows);
+  if (swapped)
+    warnings.push(
+      `${swapped} date(s) had day and month swapped by Excel and were corrected. Please check them.`,
+    );
   return {
     format: "excel",
     sheetLabel,

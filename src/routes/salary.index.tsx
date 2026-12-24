@@ -56,6 +56,7 @@ import {
 import { formatMoney } from "@/lib/ledger/calc";
 import {
   createPeriod,
+  applyTimesheetPay,
   deletePeriod,
   refreshCarryForward,
   setPeriodStatus,
@@ -239,7 +240,8 @@ function SalaryPageContent() {
         <div>
           <h1 className="text-xl font-semibold text-foreground">Salary Sheet</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            One month at a time. Closing a month carries every balance into the next one.
+            One month at a time. Balances move to the next month only when you press the carry
+            button there.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -325,7 +327,26 @@ function SalaryPageContent() {
                       )
                     }
                   >
-                    <RefreshCw className="size-4" /> Refresh carry-forward
+                    <RefreshCw className="size-4" /> Carry previous balance here
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        () =>
+                          applyTimesheetPay({ data: { periodId: sheet.period.id } }).then((r) => {
+                            if (!r.applied)
+                              throw new Error(
+                                `No fully checked timesheets (${r.pending} pending).`,
+                              );
+                          }),
+                        "Checked timesheet pay added. People with pending rows were skipped.",
+                      )
+                    }
+                  >
+                    <ListChecks className="size-4" /> Use timesheet pay
                   </Button>
                 </>
               ) : null}
@@ -498,6 +519,7 @@ function SalaryPageContent() {
                       <TH>ESS ID</TH>
                       <TH>Tag</TH>
                       <TH>Area</TH>
+                      <TH>Cash account</TH>
                       <TH align="right">RSS £</TH>
                       <TH align="right">RSS h</TH>
                       <TH align="right">ESS £</TH>
@@ -547,6 +569,7 @@ function SalaryPageContent() {
                           <TD mono>{r.staff.essId || "—"}</TD>
                           <TD>{r.staff.tag || "—"}</TD>
                           <TD>{r.staff.area || "—"}</TD>
+                          <TD>{r.staff.accountDetail || "—"}</TD>
                           <TD align="right" mono>
                             {e.rssAmount ? money(e.rssAmount) : "—"}
                           </TD>
@@ -614,6 +637,7 @@ function SalaryPageContent() {
                       <TD className="sticky left-0 z-10 bg-surface-muted">
                         Total ({totals.lines})
                       </TD>
+                      <TD />
                       <TD />
                       <TD />
                       <TD />
@@ -732,7 +756,7 @@ function SalaryPageContent() {
             open={confirm === "close"}
             onOpenChange={(v) => !v && setConfirm(null)}
             title={`Close ${formatMonthLabel(sheet.period.month)}?`}
-            description="The month is locked, and every person's outstanding balance becomes next month's carry-forward (if next month already exists). You can reopen it later."
+            description="The month is locked. To move balances, open the next month and press Carry previous balance here."
             confirmLabel="Close month"
             onConfirm={() =>
               run(

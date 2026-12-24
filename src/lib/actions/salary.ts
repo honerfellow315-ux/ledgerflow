@@ -1,6 +1,6 @@
 import { stageImport, finishImport, lockImportPeriod } from "../server/importJobs";
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, desc, eq, inArray, lt, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { money as zMoney } from "../limits";
@@ -734,16 +734,12 @@ export const createPeriod = createServerFn({ method: "POST" })
       .values({ id: uid("sp"), month: data.month })
       .returning();
     if (!row) throw new Error("Could not create the period.");
-    const carry = await refreshCarryForwardFor(row.id);
     await recordActivity({
       actor,
       action: "created",
       module: "salary",
       entityId: row.id,
       label: `Salary period — ${formatMonthLabel(row.month)}`,
-      details: carry.previousMonth
-        ? `Carry-forward from ${formatMonthLabel(carry.previousMonth)} for ${carry.added} staff`
-        : undefined,
     });
     return toPeriod(row);
   });
@@ -787,28 +783,13 @@ export const setPeriodStatus = createServerFn({ method: "POST" })
       .set({ status: data.status, closedAt: data.status === "closed" ? new Date() : null })
       .where(eq(salaryPeriods.id, data.periodId));
 
-    // Closing locks this month and pushes its balances into the next month
-    // (if that month already exists and isn't itself closed).
-    let carried: string | undefined;
-    if (data.status === "closed") {
-      const [next] = await db
-        .select()
-        .from(salaryPeriods)
-        .where(gt(salaryPeriods.month, period.month))
-        .orderBy(asc(salaryPeriods.month))
-        .limit(1);
-      if (next && next.status !== "closed") {
-        await refreshCarryForwardFor(next.id);
-        carried = formatMonthLabel(next.month);
-      }
-    }
     await recordActivity({
       actor,
       action: "updated",
       module: "salary",
       entityId: period.id,
       label: `Salary period — ${formatMonthLabel(period.month)}`,
-      details: `Status: ${from} → ${data.status}${carried ? ` (carry-forward updated in ${carried})` : ""}`,
+      details: `Status: ${from} → ${data.status}`,
     });
     return { ...toPeriod(period), status: data.status as PeriodStatus };
   });
@@ -1664,7 +1645,7 @@ export const importMasterSheet = createServerFn({ method: "POST" })
           ess_id = CASE WHEN s.ess_id = '' THEN v.ess_id ELSE s.ess_id END,
           ni = CASE WHEN s.ni = '' THEN v.ni ELSE s.ni END,
           tag = CASE WHEN s.tag = '' THEN v.tag ELSE s.tag END,
-          account_detail = CASE WHEN s.account_detail = '' THEN v.account_detail ELSE s.account_detail END,
+          account_detail = CASE WHEN v.account_detail <> '' THEN v.account_detail ELSE s.account_detail END,
           area = CASE WHEN s.area = '' THEN v.area ELSE s.area END
         FROM (VALUES ${list}) AS v(id, rss_id, ess_id, ni, tag, account_detail, area)
         WHERE s.id = v.id`);
@@ -1885,4 +1866,45 @@ export const importPayrollAmounts = createServerFn({ method: "POST" })
       await finishImport(data.uploadId, result);
       return result;
     });
+  });
+
+/** Puts checked timesheet pay on the salary lines. It REPLACES the shift amounts (never adds). */
+export const applyTimesheetPay = createServerFn({ method: "POST" })
+  .validator(z.object({ periodId: z.string() }))
+  .handler(async ({ data }) => {
+    const actor = await requirePermission("salary", "edit");
+    const period = await assertOpen(data.periodId);
+    // Only people with no unaccepted difference on any sheet of the month.
+    const res = await db.execute(sql`
+      SELECT s.staff_id, sum(s.pay_amount)::float8 AS amount, sum(s.pay_hours)::float8 AS hours,
+        (bool_or(s.pay_amount IS NULL) OR EXISTS (
+          SELECT 1 FROM timesheet_rows r JOIN timesheet_sheets x ON x.id = r.sheet_id
+          WHERE x.staff_id = s.staff_id AND x.month = ${period.month}
+            AND r.result <> 'match' AND r.accepted_at IS NULL AND r.edit_hours IS NULL)) AS pending
+      FROM timesheet_sheets s
+      WHERE s.month = ${period.month} AND s.staff_id IS NOT NULL
+      GROUP BY s.staff_id`);
+    const all = res.rows as { staff_id: string; amount: number; hours: number; pending: boolean }[];
+    const ready = all.filter((r) => !r.pending);
+    for (const r of ready) {
+      const v = {
+        rssAmount: round2(Number(r.amount)),
+        rssHours: round2(Number(r.hours)),
+        essAmount: 0,
+        essHours: 0,
+        extra: {},
+      };
+      await db
+        .insert(salaryEntries)
+        .values({ id: uid("se"), periodId: period.id, staffId: r.staff_id, ...v })
+        .onConflictDoUpdate({ target: [salaryEntries.periodId, salaryEntries.staffId], set: v });
+    }
+    await recordActivity({
+      actor,
+      action: "updated",
+      module: "salary",
+      entityId: period.id,
+      label: `Timesheet pay applied to ${ready.length} staff (${formatMonthLabel(period.month)})`,
+    });
+    return { applied: ready.length, pending: all.length - ready.length };
   });

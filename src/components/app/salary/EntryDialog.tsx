@@ -268,8 +268,8 @@ export function EntryDialog({
       ["Sort code", (s.sortCode ?? "").trim()],
     ] as [string, string][]
   ).filter(([, v]) => v);
-  if (bankLines.length === 0 && (s.accountDetail ?? "").trim())
-    bankLines.push(["Account detail", s.accountDetail.trim()]);
+  // Cash account (from the salary sheet) comes first; the other fields are the NI / payroll account.
+  if ((s.accountDetail ?? "").trim()) bankLines.unshift(["Cash account", s.accountDetail.trim()]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -563,9 +563,9 @@ export function EntryDialog({
                     size="sm"
                     onClick={() => {
                       setBank({
-                        holder: s.accountHolderName ?? "",
-                        number: s.accountNumber ?? "",
-                        sort: s.sortCode ?? "",
+                        holder: s.accountDetail ?? "",
+                        number: "",
+                        sort: "",
                       });
                       setBankEdit(true);
                     }}
