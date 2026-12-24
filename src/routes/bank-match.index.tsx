@@ -64,6 +64,8 @@ export const Route = createFileRoute("/bank-match/")({
   component: BankMatchPage,
 });
 
+const DOTS = ["#38bdf8", "#f472b6", "#34d399", "#fbbf24", "#a78bfa", "#fb923c"];
+
 function BankMatchPage() {
   return (
     <RequireView module="payments">
@@ -97,6 +99,8 @@ function BankMatchContent() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [newName, setNewName] = useState("");
+  const [newFor, setNewFor] = useState<string[] | null>(null);
+  const [lineName, setLineName] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [choosing, setChoosing] = useState<BankLine | null>(null);
   const [busy, setBusy] = useState(false);
@@ -254,6 +258,19 @@ function BankMatchContent() {
 
   const toggleView = (v: View) => setView(view === v ? "all" : v);
   const allTicked = rows.length > 0 && rows.every((l) => selected.has(l.id));
+  async function addAndAssign() {
+    if (!newFor || !lineName.trim()) return;
+    const made = await run(
+      () => unwrap(createCategory({ data: { name: lineName.trim() } })),
+      "The category could not be added.",
+    );
+    if (!made) return;
+    await assign(newFor, made.id);
+    await refresh();
+    setNewFor(null);
+    setLineName("");
+  }
+
   const options = (
     <>
       <option value="none">Uncategorised</option>
@@ -363,58 +380,69 @@ function BankMatchContent() {
       <Panel>
         <PanelHeader
           title="Categories"
-          description="Totals update as you sort transactions. Press one to see its lines."
+          description="Press a box to see its lines. Press it again to show all."
         />
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-          {totals.map((c) => (
-            <span
+        <div className="grid grid-cols-1 gap-3 px-4 pt-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+          {totals.map((c, i) => (
+            <div
               key={c.id}
-              className={`inline-flex items-center rounded-lg border text-[12px] ${category === c.id ? "border-primary bg-info-soft" : "border-border"}`}
+              className={`overflow-hidden rounded-xl border transition hover:-translate-y-0.5 hover:shadow-md ${category === c.id ? "border-primary bg-info-soft ring-1 ring-primary" : "border-border bg-surface"}`}
             >
+              <div
+                className="h-1"
+                style={{ background: c.id === "none" ? "#94a3b8" : DOTS[i % DOTS.length] }}
+              />
               <button
                 type="button"
                 aria-pressed={category === c.id}
                 onClick={() => setCategory(category === c.id ? "all" : c.id)}
-                className="px-3 py-1.5 text-left text-foreground"
+                className="w-full px-3.5 pt-3 pb-2 text-left text-foreground"
               >
-                <span className="block font-medium">
-                  {c.name} <span className="text-muted-foreground">({c.count})</span>
+                <span className="flex items-center justify-between gap-2 text-[12px] font-medium">
+                  <span className="truncate">{c.name}</span>
+                  <span className="rounded-full border border-border px-2 text-muted-foreground">
+                    {c.count}
+                  </span>
                 </span>
-                <span className="num block text-muted-foreground">
-                  Out {formatMoney(c.out)}
-                  {c.in > 0 ? `, in ${formatMoney(c.in)}` : ""}
+                <span className="num mt-1.5 block text-lg font-semibold">{formatMoney(c.out)}</span>
+                <span className="num block text-[12px] text-muted-foreground">
+                  Money out{c.in > 0 ? ` · in ${formatMoney(c.in)}` : ""}
                 </span>
               </button>
-              {c.id !== "none" && canWrite ? (
-                <button
-                  type="button"
-                  className="self-stretch px-2 text-muted-foreground hover:text-foreground"
-                  onClick={() => setEditing({ id: c.id, name: c.name })}
-                >
-                  Edit
-                </button>
-              ) : null}
-              {c.id !== "none" && can("payments", "delete") ? (
-                <button
-                  type="button"
-                  aria-label={`Delete category ${c.name}`}
-                  disabled={busy}
-                  className="self-stretch px-2 text-muted-foreground hover:text-destructive"
-                  onClick={() => {
-                    if (!window.confirm(`Delete "${c.name}"? Its lines become uncategorised.`))
-                      return;
-                    setCategory("all");
-                    void run(async () => {
-                      await unwrap(deleteCategory({ data: { id: c.id } }));
-                      await refresh();
-                    }, "The category could not be deleted.");
-                  }}
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              ) : null}
-            </span>
+              <div className="flex h-8 items-center justify-end gap-3 px-3.5 pb-1 text-[12px] text-muted-foreground">
+                {c.id !== "none" && canWrite ? (
+                  <button
+                    type="button"
+                    className="hover:text-foreground"
+                    onClick={() => setEditing({ id: c.id, name: c.name })}
+                  >
+                    Edit
+                  </button>
+                ) : null}
+                {c.id !== "none" && can("payments", "delete") ? (
+                  <button
+                    type="button"
+                    aria-label={`Delete category ${c.name}`}
+                    disabled={busy}
+                    className="self-stretch px-2 text-muted-foreground hover:text-destructive"
+                    onClick={() => {
+                      if (!window.confirm(`Delete "${c.name}"? Its lines become uncategorised.`))
+                        return;
+                      setCategory("all");
+                      void run(async () => {
+                        await unwrap(deleteCategory({ data: { id: c.id } }));
+                        await refresh();
+                      }, "The category could not be deleted.");
+                    }}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
           {editing ? (
             <span className="flex items-center gap-2">
               <Input
@@ -496,6 +524,15 @@ function BankMatchContent() {
               </select>
               <select
                 className={SELECT}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                aria-label="Category filter"
+              >
+                <option value="all">All categories</option>
+                {options}
+              </select>
+              <select
+                className={SELECT}
                 value={view}
                 onChange={(e) => setView(e.target.value as View)}
                 aria-label="Match status"
@@ -518,6 +555,31 @@ function BankMatchContent() {
             </FilterBar>
           }
         />
+        {newFor ? (
+          <form
+            className="flex flex-wrap items-center gap-2 border-b border-border bg-info-soft px-4 py-2 text-[13px] text-foreground"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addAndAssign();
+            }}
+          >
+            <span>New category for this line:</span>
+            <Input
+              autoFocus
+              value={lineName}
+              maxLength={40}
+              aria-label="New category for this line"
+              className="h-9 w-52"
+              onChange={(e) => setLineName(e.target.value)}
+            />
+            <Button size="sm" type="submit" disabled={busy || !lineName.trim()}>
+              Add and assign
+            </Button>
+            <Button size="sm" type="button" variant="outline" onClick={() => setNewFor(null)}>
+              Cancel
+            </Button>
+          </form>
+        ) : null}
         {canWrite && selected.size > 0 ? (
           <div className="flex flex-wrap items-center gap-3 border-b border-border bg-info-soft px-4 py-2 text-[13px] text-foreground">
             <span>{selected.size} selected</span>
@@ -677,9 +739,13 @@ function BankMatchContent() {
                           value={l.categoryId ?? "none"}
                           disabled={!canWrite || busy}
                           aria-label={`Category, ${l.description}`}
-                          onChange={(e) => void assign([l.id], e.target.value)}
+                          onChange={(e) => {
+                            if (e.target.value === "new") setNewFor([l.id]);
+                            else void assign([l.id], e.target.value);
+                          }}
                         >
                           {options}
+                          <option value="new">+ New category…</option>
                         </select>
                       </TD>
                     </TR>
