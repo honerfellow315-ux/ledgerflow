@@ -735,6 +735,7 @@ export function SheetCheckPanel({
       {payInfo ? (
         <PayPanel
           info={payInfo}
+          sheetExpense={sheet.rows.reduce((t, r) => t + (r.expense ?? 0), 0)}
           busy={payBusy ?? busy}
           monthLabel={sheet.monthLabel}
           {...(onSaveAccount ? { onSaveAccount } : {})}

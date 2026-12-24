@@ -30,6 +30,7 @@ const field = "mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm";
  */
 export function PayPanel({
   info,
+  sheetExpense = 0,
   busy,
   monthLabel,
   onSaveAccount,
@@ -38,6 +39,7 @@ export function PayPanel({
   onDeletePayment,
 }: {
   info: TimesheetPayInfo;
+  sheetExpense?: number;
   busy: boolean;
   monthLabel: string;
   onSaveAccount?: (a: AccountInput) => void;
@@ -209,6 +211,29 @@ export function PayPanel({
 
         {canEditExpenses || savedExpenses.length > 0 ? (
           <div className="mt-3">
+            <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+              <span>
+                On this timesheet: <b>{formatMoney(sheetExpense)}</b>
+              </span>
+              <span>
+                In our system: <b>{formatMoney(pay.expensesTotal)}</b>
+              </span>
+              {canEditExpenses && sheetExpense > 0 ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setExpRows(
+                      toExpenseDrafts([
+                        { amount: Math.round(sheetExpense * 100) / 100, note: "From timesheet" },
+                      ]),
+                    )
+                  }
+                >
+                  Use timesheet amount
+                </Button>
+              ) : null}
+            </div>
             <ExpensesEditor rows={expRows} onChange={setExpRows} disabled={!canEditExpenses} />
             {canEditExpenses ? (
               <Button

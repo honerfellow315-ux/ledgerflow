@@ -21,6 +21,7 @@ export interface SheetRow {
   payRate?: number | null;
   payHours?: number | null;
   payAmount?: number | null;
+  expense?: number | null;
   result: RowResult;
   note?: string;
   /** A person edited this row by hand (hours and rate). The same figures were written to the Salary Sheet. */

@@ -405,7 +405,7 @@ export async function getAccountDetails(db: Db, staffId: string): Promise<Accoun
   // Whatever is left is the name and any reference, e.g. "Ali (friend's account)".
   const accountHolderName = rest
     .replace(accountNumber, " ")
-    .replace(/[|\s]+/g, " ")
+    .replace(/[|,\s]+/g, " ")
     .trim();
   return { accountHolderName, accountNumber, sortCode };
 }

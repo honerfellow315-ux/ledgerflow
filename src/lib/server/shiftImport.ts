@@ -155,6 +155,7 @@ export async function importShiftRows(db: Db, data: ShiftChunkArgs): Promise<Shi
   staffRows.forEach(register);
 
   const newStaff: (typeof payrollStaff.$inferInsert)[] = [];
+  const bank = new Map<string, string>();
   const idBackfill = new Map<string, string>(); // staffId -> company id to fill in
   const niBackfill = new Map<string, string>(); // staffId -> NI to fill in (staff had none)
   let matched = 0;
@@ -253,6 +254,7 @@ export async function importShiftRows(db: Db, data: ShiftChunkArgs): Promise<Shi
       created++;
     } else if (staffId) {
       matched++;
+      if (r.accountDetail) bank.set(staffId, r.accountDetail);
       const h = have.get(staffId);
       if (r.employeeId && h && !h.sid && !idBackfill.has(staffId)) {
         idBackfill.set(staffId, r.employeeId);
@@ -290,6 +292,9 @@ export async function importShiftRows(db: Db, data: ShiftChunkArgs): Promise<Shi
   });
 
   for (const part of chunk(newStaff, 500)) await db.insert(payrollStaff).values(part);
+  // The shift sheet holds the cash account: keep the latest one (NI fields are not touched).
+  for (const [id, accountDetail] of bank)
+    await db.update(payrollStaff).set({ accountDetail }).where(eq(payrollStaff.id, id));
   if (idBackfill.size > 0) {
     for (const part of chunk([...idBackfill], 500)) {
       const list = sql.join(

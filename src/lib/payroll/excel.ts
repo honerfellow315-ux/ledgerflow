@@ -244,7 +244,7 @@ const SHIFT_COLS = {
   amount: ["amount", "guard amount", "guard payable amount"],
   expenses: ["payable expenses"],
   penalty: ["penalty"],
-  accountDetail: ["payment details"],
+  accountDetail: ["payment details", "bank details"],
   tag: ["guard tags", "tags"],
 } as const;
 
@@ -388,7 +388,9 @@ export function parseShiftExport(matrix: Matrix): ShiftParse {
       amount: amt,
       expenses: round2(toNumber(get(r, idx.expenses))),
       penalty: round2(toNumber(get(r, idx.penalty))),
-      accountDetail: toText(get(r, idx.accountDetail)).replace(/^'/, ""),
+      accountDetail: toText(get(r, idx.accountDetail))
+        .replace(/^'/, "")
+        .replace(/^[\s,]+$/, ""),
       tag: toText(get(r, idx.tag)),
     };
     rows.push(row);

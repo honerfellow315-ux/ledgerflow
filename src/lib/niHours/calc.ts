@@ -55,6 +55,39 @@ const cleanName = (v: string) =>
 export const guardKey = (ni: string, name: string) =>
   ni ? `${ni}|${cleanName(name)}` : `name:${cleanName(name)}`;
 
+const words = (name: string) =>
+  cleanName(name.replace(/\(.*?\)/g, " "))
+    .replace(/(.)\1+/gu, "$1")
+    .split(" ")
+    .filter(Boolean);
+/** Same spelling apart from "(Hull)", doubled letters or a left-out middle word. */
+export function sameName(a: string, b: string) {
+  const [x, y] = [words(a), words(b)].sort((p, q) => p.length - q.length);
+  return x!.length > 0 && x!.every((w) => y!.includes(w));
+}
+
+/** One line per guard: RSS + ESS rows with the same NI and a matching name are added together. */
+export function mergeByNi(guards: Guard[]) {
+  const out: Guard[] = [];
+  for (const g of guards) {
+    const t = g.ni ? out.find((o) => o.ni === g.ni && sameName(o.name, g.name)) : undefined;
+    if (!t) {
+      out.push({ ...g, days: { ...g.days }, alloc: [...g.alloc] });
+      continue;
+    }
+    for (const [d, h] of Object.entries(g.days)) t.days[d] = r2((t.days[d] ?? 0) + h);
+    for (let i = 0; i < g.alloc.length; i++) t.alloc[i] = r2((t.alloc[i] ?? 0) + (g.alloc[i] ?? 0));
+    t.ref = r2(t.ref + g.ref);
+    t.note = [t.note, g.note].filter(Boolean).join("; ");
+    t.mode = t.mode || g.mode;
+    if (g.name.length < t.name.length) {
+      t.name = g.name;
+      t.key = guardKey(t.ni, g.name);
+    }
+  }
+  return out;
+}
+
 /** NI numbers that appear under more than one name. */
 export function sharedNis(guards: Guard[]) {
   const seen = new Set<string>();
@@ -141,7 +174,7 @@ export async function readSheets(files: File[], month: string, old: Guard[]) {
     const kept = Object.entries(g.days).filter(([d]) => !dates.has(d));
     g.days = { ...Object.fromEntries(kept), ...fresh.get(key) };
   }
-  const guards = [...map.values()]
+  const guards = mergeByNi([...map.values()])
     .filter((g) => Object.keys(g.days).length)
     .sort((a, b) => a.name.localeCompare(b.name));
   return { guards, skipped };

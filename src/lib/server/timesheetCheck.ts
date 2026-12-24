@@ -1436,6 +1436,7 @@ export function toTimesheetSheet(x: SheetWithStaff, rows: readonly RowRec[]): Ti
     payRate: r.payRate,
     payHours: r.payHours,
     payAmount: r.payAmount,
+    expense: r.expense,
     result: asResult(r.result),
     ...(r.note ? { note: r.note } : {}),
     ...(r.editHours !== null && r.editedAt
