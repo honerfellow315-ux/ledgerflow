@@ -3,7 +3,17 @@ import { wordXmlToBlocks } from "../timesheets/readWord";
 import type { PdfPiece } from "../timesheets/readPdf";
 
 /** Retain the horizontal table cells. Flattening a bank PDF to plain text loses empty debit/credit cells. */
-export function bankPageToMatrix(pieces: PdfPiece[]): Matrix {
+export type BankColumns = { x: number; end: number; text: string }[];
+
+/**
+ * `carried` is the header found on an earlier page, for pages that continue the table without
+ * repeating it. Returns an empty matrix for a page with no table (cover or terms page).
+ */
+export function bankPageToMatrix(
+  pieces: PdfPiece[],
+  carried: BankColumns | null = null,
+  onColumns?: (columns: BankColumns) => void,
+): Matrix {
   // Some accessible bank PDFs repeat every cell label at 0.05pt. These are
   // metadata, not visible transactions; including them duplicates table headers.
   const groups: PdfPiece[][] = [];
@@ -15,7 +25,7 @@ export function bankPageToMatrix(pieces: PdfPiece[]): Matrix {
     else last.push(item);
   }
   const key = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-  let columns: { x: number; end: number; text: string }[] | null = null;
+  let columns: BankColumns | null = carried;
   const body: { y: number; row: Cell[] }[] = [];
   for (const group of groups) {
     group.sort((a, b) => a.x - b.x);
@@ -35,10 +45,13 @@ export function bankPageToMatrix(pieces: PdfPiece[]): Matrix {
       continue;
     }
     if (!columns) continue;
+    // A footer starts at the left margin. The same words inside a description (for example a
+    // wrapped "Lloyds Bank plc" payee) must not end the page, or every row below is lost.
     if (
       /^(?:\(?(?:continued|end of)|lloyds bank plc|transaction types|page \d)/i.test(
         cells[0]?.text ?? "",
-      )
+      ) &&
+      cells[0]!.x < columns[1]!.x - 4
     )
       break;
     const row: Cell[] = Array.from({ length: columns.length }, () => null);
@@ -58,15 +71,30 @@ export function bankPageToMatrix(pieces: PdfPiece[]): Matrix {
           (a, b) => Math.abs(a.c.end - (p.x + p.w)) - Math.abs(b.c.end - (p.x + p.w)),
         )[0];
         if (nearest && Math.abs(nearest.c.end - (p.x + p.w)) < 16) col = nearest.i;
+        // Headings are not always aligned with their figures. An amount with pence that landed
+        // outside every money column belongs to the money column whose centre is closest.
+        else if (/\d\.\d{2}/.test(p.str) && !numeric.some((n) => n.i === col)) {
+          const mid = p.x + p.w / 2;
+          const off = (c: { x: number; end: number }) => Math.abs((c.x + c.end) / 2 - mid);
+          const closest = numeric.sort((a, b) => off(a.c) - off(b.c))[0];
+          if (closest && off(closest.c) < 45) col = closest.i;
+        }
       }
       row[col] = `${row[col] ?? ""} ${p.str}`.trim();
     }
     body.push({ y: group[0]!.y, row });
   }
-  if (!columns)
-    throw new Error(
-      "No supported bank table was found on this PDF page. Upload a typed bank table or CSV/Excel.",
+  if (!columns) {
+    const hasPayments = groups.some(
+      (g) => g.some((p) => parseUkDate(p.str)) && g.some((p) => /\d\.\d{2}/.test(p.str)),
     );
+    if (hasPayments)
+      throw new Error(
+        "No supported bank table was found on this PDF page. Upload a typed bank table or CSV/Excel.",
+      );
+    return [];
+  }
+  onColumns?.(columns);
   const dateCol = columns.findIndex((c) =>
     /^(date|transactiondate|postingdate|bookingdate)$/.test(key(c.text)),
   );
@@ -81,6 +109,19 @@ export function bankPageToMatrix(pieces: PdfPiece[]): Matrix {
   const transactions = body.filter(
     ({ row }) => parseUkDate(row[dateCol] ?? null) || moneyCols.some((i) => row[i] !== null),
   );
+  // A dated row with no readable Paid in / Paid out would be dropped later without a word.
+  // Only balance lines may have no payment; anything else stops the upload.
+  const paymentCols = moneyCols.filter((i) => !/balance/i.test(columns[i]!.text));
+  const lost = transactions.find(
+    ({ row }) =>
+      parseUkDate(row[dateCol] ?? null) &&
+      !paymentCols.some((i) => row[i] !== null) &&
+      !/balance|brought forward|carried forward/i.test(row.join(" ")),
+  );
+  if (lost)
+    throw new Error(
+      `The amount of a transaction dated ${String(lost.row[dateCol])} could not be read from the PDF. Upload CSV/Excel instead.`,
+    );
   const fragments = new Map(
     transactions.map((t) => [
       t,
@@ -130,6 +171,7 @@ export async function bankPdfToMatrix(buf: ArrayBuffer): Promise<Matrix> {
   ).default;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
   const matrix: Matrix = [];
+  let columns: BankColumns | null = null;
   try {
     if (doc.numPages > 30)
       throw new Error("The PDF has more than 30 pages. Split it before uploading.");
@@ -150,11 +192,18 @@ export async function bankPdfToMatrix(buf: ArrayBuffer): Promise<Matrix> {
         throw new Error(
           `Page ${pageNo} is a scan or has no text. Use the Read photo / scanned PDF with AI button. Nothing was uploaded.`,
         );
-      const pageMatrix = bankPageToMatrix(pieces);
+      const pageMatrix = bankPageToMatrix(pieces, columns, (c) => {
+        columns = c;
+      });
+      if (!pageMatrix.length) continue;
       if (matrix.length && matrix[0]!.join("|") !== pageMatrix[0]!.join("|"))
         throw new Error("Bank columns change between PDF pages. Use CSV/Excel instead.");
       matrix.push(...(matrix.length ? pageMatrix.slice(1) : pageMatrix));
     }
+    if (!matrix.length)
+      throw new Error(
+        "No supported bank table was found in this PDF. Upload a typed bank table or CSV/Excel.",
+      );
     return matrix;
   } finally {
     await doc.destroy();
