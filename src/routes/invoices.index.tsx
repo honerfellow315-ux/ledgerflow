@@ -108,6 +108,17 @@ function dueStatusOf(
   return inv.dueDate < todayIso ? "overdue" : "due";
 }
 
+/** Days past the due date for an unpaid invoice (0 on the due date itself).
+ * null = settled or not due yet. Same day count as Statements. */
+function ageingOf(
+  inv: { dueDate: string; effectiveOutstanding: number; ageing: number },
+  todayIso: string,
+): number | null {
+  const ds = dueStatusOf(inv, todayIso);
+  if (ds === "overdue") return inv.ageing;
+  return ds === "due" && inv.dueDate === todayIso ? 0 : null;
+}
+
 /** The note on the list: saves on blur / Enter, Escape cancels. */
 function NoteCell({
   value,
@@ -343,6 +354,7 @@ function InvoicesPageContent() {
         { header: "PO No.", width: 16 },
         { header: "Invoice Date", width: 13 },
         { header: "Due Date", width: 13 },
+        { header: "Ageing (days)", width: 14 },
         { header: "Description", width: 36 },
         { header: "Second Description", width: 36 },
         { header: "Ex VAT", width: 14, money: true },
@@ -365,6 +377,7 @@ function InvoicesPageContent() {
         inv.poReference?.trim() ?? "",
         inv.invoiceDate,
         inv.dueDate,
+        ageingOf(inv, todayIso) ?? "",
         inv.description,
         inv.description2 ?? "",
         inv.amountExVat,
@@ -612,13 +625,14 @@ function InvoicesPageContent() {
             />
           ) : (
             <TableWrap>
-              <Table className="min-w-[2040px]">
+              <Table className="min-w-[2130px]">
                 <THead>
                   <TR>
                     <TH>Invoice No.</TH>
                     <TH>Client</TH>
                     <TH>Invoice Date</TH>
                     <TH>Due Date</TH>
+                    <TH align="right">Ageing</TH>
                     <TH align="right">Ex VAT</TH>
                     <TH align="right">VAT</TH>
                     <TH align="right">Inc VAT</TH>
@@ -658,6 +672,17 @@ function InvoicesPageContent() {
                       </TD>
                       <TD>{formatDate(inv.invoiceDate)}</TD>
                       <TD>{formatDate(inv.dueDate)}</TD>
+                      <TD
+                        mono
+                        align="right"
+                        className={
+                          (ageingOf(inv, todayIso) ?? 0) > 0
+                            ? "font-medium text-destructive"
+                            : "text-muted-foreground"
+                        }
+                      >
+                        {ageingOf(inv, todayIso) ?? "—"}
+                      </TD>
                       <TD mono align="right">
                         {formatMoney(inv.amountExVat)}
                       </TD>
