@@ -8,6 +8,8 @@ import {
   Building2,
   ClipboardList,
   Clock,
+  Eye,
+  EyeOff,
   FileMinus,
   FileSpreadsheet,
   FileText,
@@ -47,13 +49,13 @@ import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { CompanyAccessDialog } from "@/components/app/users/CompanyAccessDialog";
 import { CompanyAccessNames } from "@/components/app/users/CompanyAccessBadge";
 import { listAllCompanyAccess } from "@/lib/actions/companyAccess";
-import { unwrap } from "@/lib/unwrap";
+import { unwrap, unwrapWithMessage } from "@/lib/unwrap";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { MIN_PASSWORD_LENGTH } from "@/lib/passwordPolicy";
+import { MIN_PASSWORD_LENGTH, validatePassword } from "@/lib/passwordPolicy";
 import {
   Dialog,
   DialogContent,
@@ -130,7 +132,7 @@ function UsersPageContent() {
   const [accessFor, setAccessFor] = useState<UserRow | null>(null);
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteUser({ data: { id } }),
+    mutationFn: (id: string) => unwrapWithMessage(deleteUser({ data: { id } })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["users"] });
       toast.success("User deleted.");
@@ -321,9 +323,16 @@ function UserDialog({
   const [role, setRole] = useState<"admin" | "user">("user");
   const [permissions, setPermissions] = useState<Permissions>(emptyPermissions());
   const [saving, setSaving] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Same rules as the server, so a rejected password is explained while typing.
+  const passwordProblem = password
+    ? validatePassword(password, user?.username ?? username.trim())
+    : null;
 
   useEffect(() => {
     if (!open) return;
+    setShowPassword(false);
     if (user) {
       setUsername(user.username);
       setDisplayName(user.displayName ?? "");
@@ -362,40 +371,44 @@ function UserDialog({
       toast.error("Username is required.");
       return;
     }
-    if (!user && password.length < MIN_PASSWORD_LENGTH) {
-      toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    if (!user && !password) {
+      toast.error("Password is required.");
       return;
     }
-    if (password && password.length < MIN_PASSWORD_LENGTH) {
-      toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    if (passwordProblem) {
+      toast.error(passwordProblem);
       return;
     }
 
     setSaving(true);
     try {
       if (user) {
-        await updateUser({
-          data: {
-            id: user.id,
-            patch: {
+        await unwrapWithMessage(
+          updateUser({
+            data: {
+              id: user.id,
+              patch: {
+                displayName: displayName.trim(),
+                role,
+                permissions,
+                ...(password ? { password } : {}),
+              },
+            },
+          }),
+        );
+        toast.success("User updated.");
+      } else {
+        await unwrapWithMessage(
+          createUser({
+            data: {
+              username: username.trim(),
+              password,
               displayName: displayName.trim(),
               role,
               permissions,
-              ...(password ? { password } : {}),
             },
-          },
-        });
-        toast.success("User updated.");
-      } else {
-        await createUser({
-          data: {
-            username: username.trim(),
-            password,
-            displayName: displayName.trim(),
-            role,
-            permissions,
-          },
-        });
+          }),
+        );
         toast.success("User created.");
       }
       await qc.invalidateQueries({ queryKey: ["users"] });
@@ -444,12 +457,32 @@ function UserDialog({
               Password{" "}
               {user ? <span className="text-muted-foreground">(leave blank to keep)</span> : null}
             </Label>
-            <Input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={user ? "••••••••" : `At least ${MIN_PASSWORD_LENGTH} characters`}
-            />
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                className="pr-10"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={user ? "••••••••" : `At least ${MIN_PASSWORD_LENGTH} characters`}
+                aria-invalid={Boolean(passwordProblem)}
+              />
+              <button
+                type="button"
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            {passwordProblem ? (
+              <p className="mt-1 text-[11px] text-destructive">{passwordProblem}</p>
+            ) : null}
           </div>
           <div>
             <Label className="text-xs">Role</Label>
