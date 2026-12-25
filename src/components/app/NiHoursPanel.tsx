@@ -132,6 +132,10 @@ export function NiHoursPanel() {
   const pay = payroll.data?.month === month ? payroll.data : null;
   const used = pay?.totalHours ?? 0;
   const noNi = calc.filter((c) => !c.g.ni);
+  // A guard counts as received once any NI hours are entered for the month.
+  const pending = calc.filter((c) => sum(c.ni) <= 0);
+  const pendingNone = pending.filter((c) => c.g.mode === "none").length;
+  const pendingNoNi = pending.filter((c) => c.g.mode !== "none" && !c.g.ni).length;
   const shared = sharedNis(sheet.guards);
   const list = calc.filter((c) =>
     `${c.g.name} ${c.g.ni} ${c.g.note ?? ""}`.toLowerCase().includes(q.toLowerCase()),
@@ -255,6 +259,21 @@ export function NiHoursPanel() {
         ) : null}
       </div>
       {saved.isError ? <p className="text-sm text-destructive">Couldn't load this month.</p> : null}
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <SummaryCard label="Total guards" value={String(calc.length)} />
+        <SummaryCard
+          label="Guards who gave NI hours"
+          value={String(calc.length - pending.length)}
+          tone="success"
+        />
+        <SummaryCard
+          label="Guards remaining"
+          value={String(pending.length)}
+          tone="warning"
+          sublabel={`${pendingNone} None NI · ${pendingNoNi} without a valid NI`}
+        />
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <SummaryCard label="Total work hours" value={String(total)} />
